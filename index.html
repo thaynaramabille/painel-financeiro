@@ -552,6 +552,7 @@ document.addEventListener('keydown', function (e) {
 });
 /* ---------- corrigir um lançamento pelo painel ---------- */
 var EDITANDO = null;
+var NAT0 = '';
 function abrirEdicao(i) {
   var r = DADOS.rows[i]; if (!r) return;
   EDITANDO = i;
@@ -567,7 +568,7 @@ function abrirEdicao(i) {
   sel.disabled = dividido;
   document.getElementById('edNome').value = r[6] || '';
   document.getElementById('edNome').disabled = dividido;
-  document.getElementById('edNat').value = '';
+  NAT0 = (r[12] === 'Fixo' || r[12] === 'Variável') ? r[12] : ''; document.getElementById('edNat').value = NAT0;
   document.getElementById('edTit').value = r[5] === 'Terceiro' ? 'Terceiro' : 'Meu';
   document.getElementById('edLembrar').checked = !dividido;
   document.getElementById('edMsg').textContent = r[12] ? 'Hoje conta como: ' + (r[12] === 'Fixo' ? '🧱 fixo' + (r[13] ? ' (' + r[13] + ')' : '') : '🎲 variável') : '';
@@ -584,8 +585,10 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ED
 function apiEditar(d, ok, erro) {
   if (typeof CFG !== 'undefined' && CFG.u) {
     var q = Object.keys(d).map(function (k) { return k + '=' + encodeURIComponent(d[k]); }).join('&');
-    fetch(CFG.u + '?api=editar&key=' + encodeURIComponent(CFG.k) + '&' + q).then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok) ok(j); else erro(j && j.erro || 'resposta inválida'); }).catch(function (e) { erro(e.message || String(e)); });
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); else erro('demorou demais'); }, 30000);
+    fetch(CFG.u + '?api=editar&key=' + encodeURIComponent(CFG.k) + '&' + q, ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.json(); })
+      .then(function (j) { clearTimeout(t); if (j && j.ok) ok(j); else erro(j && j.erro || 'resposta inválida'); })
+      .catch(function (e) { clearTimeout(t); erro(e && e.name === 'AbortError' ? 'o servidor demorou mais de 30 s (pode ter salvo: toque em Atualizar para conferir)' : (e.message || String(e))); });
     return;
   }
   google.script.run.withSuccessHandler(function (j) { if (j && j.ok) ok(j); else erro(j && j.erro || 'resposta inválida'); })
@@ -596,14 +599,14 @@ document.getElementById('edSalvar').addEventListener('click', function () {
   var d = { id: r[15] }, cat = document.getElementById('edCat').value, nome = document.getElementById('edNome').value.trim();
   var nat = document.getElementById('edNat').value, tit = document.getElementById('edTit').value;
   if (!r[16]) { if (cat && cat !== r[7]) d.categoria = cat; else d.confirmar = '1'; if (nome && nome !== r[6]) d.estab = nome; }
-  if (nat) { d.natureza = nat; d.nomeRegra = r[16] ? r[6] : (nome || r[6] || r[11]); }
+  if (nat && nat !== NAT0) { d.natureza = nat; d.nomeRegra = r[16] ? r[6] : (nome || r[6] || r[11]); }
   if (tit !== (r[5] === 'Terceiro' ? 'Terceiro' : 'Meu')) d.titular = tit;
   if (document.getElementById('edLembrar').checked && !r[16]) d.lembrar = '1';
   var btn = this, msg = document.getElementById('edMsg');
   btn.disabled = true; msg.textContent = 'Salvando…';
   apiEditar(d, function (j) {
     // atualiza na tela na hora; o resto (fixos, totais) vem com a recarga
-    if (d.categoria) r[7] = d.categoria; if (d.estab) r[6] = d.estab; if (d.titular) r[5] = d.titular;
+    if (d.natureza === 'Fixo' || d.natureza === 'Variável') r[12] = d.natureza; if (d.categoria) r[7] = d.categoria; if (d.estab) r[6] = d.estab; if (d.titular) r[5] = d.titular;
     if (r[10] === 'Pendente') r[10] = 'Confirmada';
     msg.textContent = '✅ Salvo: ' + ((j.feito || []).join(' · ') || 'sem mudanças');
     btn.disabled = false;
