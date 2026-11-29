@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<title>Controle Financeiro</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eef1ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1110" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex, nofollow">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-180.png">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<style>
+  /* ---------- tokens ---------- */
+  :root, .viz-root {
+    color-scheme: light;
+    --plane: #eef1ef; --surface-0: #f5f7f6; --surface-1: #ffffff;
+    --border: rgba(20, 33, 27, .10); --border-strong: rgba(20, 33, 27, .18);
+    --text-primary: #14211b; --text-secondary: #56625c; --text-tertiary: #67726c;
+    --grid: #e6e9e7; --axis: #c2c7c4;
+    --series-1: #257de0; --series-2: #f47230;
+    --meter-track: #cce3fd;
+    --good: #006c10; --critical: #c8282a; --warning: #8a5d00;
+    --warning-bg: #fff4d6; --link: #1b64be;
+    --shadow: 0 1px 2px rgba(20, 33, 27, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root, .viz-root {
+      color-scheme: dark;
+      --plane: #0d1110; --surface-0: #1c2220; --surface-1: #161b19;
+      --border: rgba(255, 255, 255, .08); --border-strong: rgba(255, 255, 255, .16);
+      --text-primary: #e7ece9; --text-secondary: #9ea9a3; --text-tertiary: #87918c;
+      --grid: #262c29; --axis: #444b47;
+      --series-1: #338ced; --series-2: #e76624;
+      --meter-track: #1d3350;
+      --good: #53c556; --critical: #f07374; --warning: #e0ac2c;
+      --warning-bg: #2e2510; --link: #6aabf1;
+      --shadow: none;
+    }
+  }
+
+  /* ---------- base ---------- */
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--plane); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  .viz-root { background: var(--plane); color: var(--text-primary); min-height: 100vh; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left)); max-width: 1120px; margin: 0 auto; }
+  h1 { font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; margin: 0; }
+  h2 { font-size: 16px; line-height: 1.3; font-weight: 650; margin: 0; letter-spacing: -.005em; }
+  h3 { font-size: 18px; line-height: 1.3; font-weight: 650; margin: 0; }
+  a { color: var(--link); text-underline-offset: 2px; }
+  b { font-weight: 650; }
+  .muted { color: var(--text-secondary); font-size: 13px; }
+  .pos { color: var(--good); } .neg { color: var(--critical); }
+  :focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; border-radius: 6px; }
+
+  /* ---------- topo ---------- */
+  .topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+  .topo .periodo { color: var(--text-secondary); font-size: 14px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .btn-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--border-strong); background: var(--surface-1); color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 550; cursor: pointer; }
+  .btn-icon svg { width: 18px; height: 18px; flex: none; }
+  .btn-icon .txt { display: none; }
+  .viz-root:has(#loading[style*="block"]) #atualizar svg, .viz-root.atualizando #atualizar svg { animation: girar .9s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+
+  /* ---------- filtros ---------- */
+  .filters { display: flex; gap: 8px; align-items: center; margin: 0 -16px 10px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .filters::-webkit-scrollbar { display: none; }
+  .chip { flex: none; min-height: 40px; border: 1px solid var(--border-strong); background: var(--surface-1); color: var(--text-primary); border-radius: 999px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; position: relative; }
+  .chip::after { content: ""; position: absolute; inset: -3px -2px; }
+  .chip[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+  .datas { margin: 0 0 18px; }
+  .datas summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-size: 14px; font-weight: 500; cursor: pointer; list-style: none; }
+  .datas summary::-webkit-details-marker { display: none; }
+  .datas summary::after { content: ""; width: 7px; height: 7px; margin-left: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+  .datas[open] summary::after { transform: rotate(-135deg) translate(-2px, 0); }
+  .datas .faixa { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 4px; }
+  input[type=date], input[type=search] { min-height: 44px; border: 1px solid var(--border-strong); background: var(--surface-1); color: var(--text-primary); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 16px; }
+  input[type=date] { flex: 1; min-width: 0; max-width: 200px; }
+  input[type=search] { width: 100%; padding-left: 38px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23808a85' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 3.5 3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 13px 50%; -webkit-appearance: none; appearance: none; }
+  input::placeholder { color: var(--text-tertiary); }
+  .busca { margin: 4px 0 8px; }
+
+  /* ---------- resumo (herói + tiles) ---------- */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .hero { grid-column: 1 / -1; padding: 6px 4px 18px; }
+  .hero .lbl { font-size: 14px; color: var(--text-secondary); font-weight: 500; }
+  .hero .val { font-size: clamp(42px, 12.5vw, 60px); line-height: 1.05; font-weight: 700; letter-spacing: -.025em; margin: 4px 0 6px; white-space: nowrap; }
+  .hero .val .cur { font-size: .42em; font-weight: 600; letter-spacing: 0; margin-right: .18em; vertical-align: .62em; color: var(--text-secondary); }
+  .hero .val .cent { font-size: .55em; font-weight: 600; letter-spacing: -.01em; }
+  .hero .frase { font-size: 15px; color: var(--text-primary); }
+  .hero .frase .muted { font-size: 15px; }
+  .meter { margin-top: 14px; height: 8px; border-radius: 4px; background: var(--meter-track); overflow: hidden; }
+  .meter span { display: block; height: 100%; border-radius: 4px; background: var(--series-1); }
+  .meter-lbl { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px 13px; box-shadow: var(--shadow); min-width: 0; }
+  .tile .lbl { font-size: 13px; color: var(--text-secondary); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .tile .val { font-size: 20px; font-weight: 650; margin-top: 3px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .sub { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+  .tile.menor .val { font-size: 17px; }
+  .tile.alerta { background: var(--warning-bg); border-color: transparent; }
+  .tile.alerta .val, .tile.alerta .lbl { color: var(--warning); }
+  .ico { width: 14px; height: 14px; flex: none; }
+
+  /* ---------- cards ---------- */
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 18px; padding: 18px 16px 16px; margin-bottom: 12px; box-shadow: var(--shadow); min-width: 0; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 12px; }
+  .grid2 .card { margin-bottom: 0; }
+  .secao { font-size: 13px; color: var(--text-secondary); font-weight: 600; margin: 26px 4px 10px; }
+
+  /* análise */
+  .analise-card { background: var(--surface-0); border-style: dashed; border-color: var(--border-strong); box-shadow: none; }
+  #analise > div:not(.muted) { padding: 8px 0; border-top: 1px solid var(--border); font-size: 15px; }
+  #analise > div:first-child { border-top: 0; padding-top: 0; }
+
+  /* barras horizontais */
+  .hbar { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name num" "track track"; column-gap: 12px; row-gap: 6px; align-items: baseline; padding: 7px 0 8px; font-size: 14px; min-height: 44px; }
+  .hbar + .hbar { border-top: 1px solid var(--border); }
+  .hbar .name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .hbar .num { grid-area: num; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 550; }
+  .hbar .num .pct { color: var(--text-secondary); font-weight: 400; font-size: 13px; margin-left: 6px; display: inline-block; min-width: 2.6em; text-align: right; }
+  .hbar .track { grid-area: track; height: 8px; position: relative; }
+  .hbar .fill { height: 8px; border-radius: 0 4px 4px 0; background: var(--series-1); min-width: 2px; }
+
+  /* legenda + svg */
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--text-secondary); align-items: center; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  svg text { fill: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; font-family: inherit; }
+  #mensal { margin: 0 -4px; }
+
+  /* tooltip */
+  #tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); border-radius: 10px; padding: 8px 11px; font-size: 13px; line-height: 1.35; max-width: 280px; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); display: none; z-index: 10; font-variant-numeric: tabular-nums; }
+
+  /* tabelas */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 600; font-size: 13px; padding-top: 4px; padding-bottom: 8px; border-bottom-color: var(--border-strong); }
+  th:first-child, td:first-child { padding-left: 0; } th:last-child, td:last-child { padding-right: 0; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tablewrap { overflow-x: auto; }
+  tr.prod { cursor: pointer; }
+  tr.prod:hover td, tr.prod[aria-selected="true"] td { background: var(--surface-0); }
+  tr.prod[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--series-1); padding-left: 12px; }
+  tr.prod:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+  .tag { display: inline-block; font-size: 12px; line-height: 18px; border: 1px solid var(--border-strong); border-radius: 6px; padding: 0 6px; color: var(--text-secondary); white-space: nowrap; font-weight: 500; vertical-align: 1px; }
+  .tag.warn { border-color: transparent; background: var(--warning-bg); color: var(--warning); }
+  .tag.warn::before { content: "! "; font-weight: 700; }
+  .rodape { margin-top: 12px; }
+
+  /* mercado */
+  #mercadoResumo { margin-bottom: 4px; line-height: 1.5; }
+  .detalhe { margin: 6px 0 16px; padding: 14px 14px 12px; border-radius: 14px; background: var(--surface-0); border: 1px solid var(--border); }
+  .detalhe .topo-d { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .detalhe .conclusao { font-size: 14px; margin: 4px 0 10px; color: var(--text-secondary); }
+  .detalhe .conclusao b { color: var(--text-primary); }
+  .detalhe svg { display: block; }
+  .detalhe table { font-size: 14px; }
+  .detalhe .melhor { display: block; font-size: 13px; font-weight: 600; color: var(--good); white-space: nowrap; }
+  .detalhe th { white-space: nowrap; }
+  .voltar { flex: none; width: 44px; height: 44px; margin: -10px -10px 0 0; border: 0; border-radius: 22px; background: none; color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .voltar:hover { background: var(--border); color: var(--text-primary); }
+
+  #loading { padding: 56px 0; text-align: center; color: var(--text-secondary); font-size: 15px; }
+
+  /* ---------- celular: tabelas viram lista ---------- */
+  @media (max-width: 640px) {
+    .lanc thead, .prods thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .lanc tbody tr, .prods tbody tr { display: grid; column-gap: 8px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+    .lanc tbody tr:last-child, .prods tbody tr:last-child { border-bottom: 0; }
+    .lanc td, .prods td, tr.prod[aria-selected="true"] td:first-child { padding: 0; border: 0; min-width: 0; }
+    .lanc td[colspan], .prods td[colspan] { grid-column: 1 / -1; }
+    .lanc tbody tr { grid-template-columns: auto auto 1fr auto; row-gap: 3px; }
+    .lanc td:nth-child(2) { grid-column: 1 / 4; grid-row: 1; font-weight: 550; }
+    .lanc td:nth-child(5) { grid-column: 4; grid-row: 1; font-weight: 600; }
+    .lanc td:nth-child(1), .lanc td:nth-child(3), .lanc td:nth-child(4) { grid-row: 2; font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lanc td:nth-child(3)::before, .lanc td:nth-child(4):not(:empty)::before { content: "·"; margin-right: 8px; }
+    .prods tbody tr { grid-template-columns: 1fr auto; row-gap: 3px; min-height: 44px; padding-left: 0; }
+    .prods td:nth-child(1) { grid-column: 1; grid-row: 1; font-weight: 550; }
+    .prods td:nth-child(2) { grid-column: 2; grid-row: 1; font-weight: 600; }
+    .prods td:nth-child(4) { grid-column: 1; grid-row: 2; font-size: 13px; color: var(--text-secondary); }
+    .prods td:nth-child(3) { grid-column: 2; grid-row: 2; font-size: 13px; }
+    .prods td:nth-child(4):not([colspan])::before { content: "Mais barato: "; }
+    tr.prod[aria-selected="true"] { background: var(--surface-0); box-shadow: inset 3px 0 0 var(--series-1); padding-left: 12px; padding-right: 10px; border-radius: 4px; }
+    tr.prod[aria-selected="true"] td, tr.prod[aria-selected="true"] td:first-child, tr.prod:hover td { background: none; box-shadow: none; }
+  }
+
+  /* ---------- telas largas ---------- */
+  @media (min-width: 720px) {
+    .viz-root { padding: 28px 28px 64px; }
+    h1 { font-size: 26px; }
+    .btn-icon .txt { display: inline; }
+    .filters { margin: 0 0 10px; padding: 2px 0; flex-wrap: wrap; overflow: visible; }
+    .grid2 { grid-template-columns: 1fr 1fr; }
+    .card { padding: 20px 22px 18px; }
+    .tiles { grid-template-columns: 1.6fr 1fr 1fr; grid-template-rows: auto auto; gap: 12px; }
+    .hero { grid-column: 1; grid-row: 1 / span 2; padding: 22px 24px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; justify-content: center; }
+    .hero .val { font-size: 60px; }
+    .tile { padding: 16px 18px; } .tile .val { font-size: 24px; } .tile.menor .val { font-size: 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto !important; } }
+  @media (forced-colors: active) { .hbar .fill, .meter span { background: CanvasText; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header class="topo">
+    <div>
+      <h1>Controle financeiro</h1>
+      <div class="periodo" id="periodoLbl">&nbsp;</div>
+    </div>
+    <button class="btn-icon" id="atualizar" aria-label="Atualizar dados"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="txt">Atualizar</span></button>
+  </header>
+  <div class="filters" role="group" aria-label="Período">
+    <button class="chip" data-p="mes" aria-pressed="true">Este mês</button>
+    <button class="chip" data-p="anterior" aria-pressed="false">Mês passado</button>
+    <button class="chip" data-p="3m" aria-pressed="false">3 meses</button>
+    <button class="chip" data-p="12m" aria-pressed="false">12 meses</button>
+    <button class="chip" data-p="ano" aria-pressed="false">Este ano</button>
+  </div>
+  <details class="datas">
+    <summary>Escolher datas</summary>
+    <div class="faixa"><input type="date" id="ini" aria-label="Início"> <span class="muted">até</span> <input type="date" id="fim" aria-label="Fim"></div>
+  </details>
+  <div id="loading">Carregando seus lançamentos…</div>
+  <div id="conteudo" style="display:none">
+    <div class="tiles" id="tiles"></div>
+    <div class="card analise-card" id="analiseCard" style="display:none"><div class="card-head"><h2>🐍 Última análise (Python)</h2></div><div id="analise"></div></div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Entradas e saídas por mês</h2>
+        <div class="legend"><span><span class="sw" style="background:var(--series-1)"></span>Entradas</span><span><span class="sw" style="background:var(--series-2)"></span>Saídas</span></div>
+      </div>
+      <div id="mensal"></div>
+    </div>
+    <div class="secao">Para onde foi o dinheiro</div>
+    <div class="grid2">
+      <div class="card"><div class="card-head"><h2>Por grupo</h2></div><div id="grupos"></div></div>
+      <div class="card"><div class="card-head"><h2>Por categoria</h2></div><div id="cats"></div></div>
+      <div class="card"><div class="card-head"><h2>Por cartão ou conta</h2></div><div id="contas"></div></div>
+      <div class="card"><div class="card-head"><h2>Onde mais gastou</h2></div><div id="estabs"></div></div>
+    </div>
+    <div class="card" id="mercadoCard">
+      <div class="card-head"><h2>🛒 Mercado: preços e onde comprar</h2></div>
+      <div class="muted" id="mercadoResumo"></div>
+      <div id="mercadoCorpo">
+        <div class="busca"><input type="search" id="buscaProd" placeholder="Buscar produto (leite, café…)" aria-label="Buscar produto"></div>
+        <div id="prodDetalhe" class="detalhe" style="display:none"></div>
+        <div class="tablewrap"><table class="prods"><thead><tr><th>Produto</th><th style="text-align:right">Último</th><th style="text-align:right">Variação</th><th>Mais barato em</th></tr></thead><tbody id="prodBody"></tbody></table></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Lançamentos</h2></div>
+      <div class="busca"><input type="search" id="busca" placeholder="Buscar lugar, categoria, cartão…" aria-label="Buscar lançamentos"></div>
+      <div class="tablewrap"><table class="lanc"><thead><tr><th>Data</th><th>Lugar</th><th>Categoria</th><th>Cartão/conta</th><th style="text-align:right">Valor</th></tr></thead><tbody id="tbody"></tbody></table></div>
+      <div class="muted rodape" id="rodape"></div>
+    </div>
+  </div>
+  <div id="tip"></div>
+</div>
+<script>
+// Configuração: o link de instalação traz #u=<URL do Apps Script>&k=<chave>. Nada disso fica no código público.
+var CFG = (function () {
+  var q = {}, u = null, k = null;
+  location.hash.slice(1).split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) q[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
+  try {
+    if (q.u && q.k) { localStorage.setItem('cf_url', q.u); localStorage.setItem('cf_key', q.k); }
+    u = localStorage.getItem('cf_url'); k = localStorage.getItem('cf_key');
+  } catch (e) {}
+  return { u: q.u || u, k: q.k || k };
+})();
+var REQ = 0;
+var DADOS = null, EMOJI = {};
+var MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+
+function brl(v) { return (v < 0 ? '-' : '') + 'R$\xa0' + Math.abs(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function brlK(v) { return Math.abs(v) >= 1000 ? 'R$ ' + (v / 1000).toFixed(1).replace('.', ',') + ' mil' : brl(v); }
+function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+/* ---- apresentação ---- */
+function passoBom(v) { var e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; }
+function eixoK(v) { if (v === 0) return '0'; if (Math.abs(v) >= 1000) return String(+(v / 1000).toFixed(1)).replace('.', ',') + ' mil'; return String(Math.round(v)); }
+function valorGrande(v) {
+  var s = brl(v).replace('R$\xa0', ''), neg = s.charAt(0) === '-', n = neg ? s.slice(1) : s, i = n.lastIndexOf(',');
+  return '<span class="cur">' + (neg ? '−' : '') + 'R$</span>' + n.slice(0, i) + '<span class="cent">' + n.slice(i) + '</span>';
+}
+function rotuloPeriodo() {
+  var i = document.getElementById('ini').value, f = document.getElementById('fim').value; if (!i || !f) return '';
+  var d = function (s, ano) { return (+s.slice(8, 10)) + ' de ' + MESES[+s.slice(5, 7) - 1] + (ano ? ' de ' + s.slice(0, 4) : ''); };
+  if (i.slice(0, 7) === f.slice(0, 7)) return (+i.slice(8, 10)) + ' a ' + d(f, true);
+  return d(i, i.slice(0, 4) !== f.slice(0, 4)) + ' a ' + d(f, true);
+}
+var ICO_ALERTA = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v3.5M8 11.6v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+var ICO_OK = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function periodo(p) {
+  var h = new Date(), y = h.getFullYear(), m = h.getMonth();
+  if (p === 'anterior') return [new Date(y, m - 1, 1), new Date(y, m, 0)];
+  if (p === '3m') return [new Date(y, m - 2, 1), h];
+  if (p === '12m') return [new Date(y, m - 11, 1), h];
+  if (p === 'ano') return [new Date(y, 0, 1), h];
+  return [new Date(y, m, 1), h];
+}
+
+function carregar(ini, fim) {
+  var raiz = document.querySelector('.viz-root'), load = document.getElementById('loading');
+  document.getElementById('ini').value = ini; document.getElementById('fim').value = fim;
+  // 1) mostra na hora o que já estava guardado no aparelho; 2) busca os números novos por trás
+  var ck = 'cf_cache_' + ini + '_' + (fim === iso(new Date()) ? 'hoje' : fim), c = null;
+  try { c = JSON.parse(localStorage.getItem(ck) || 'null'); } catch (e) {}
+  if (c) { DADOS = c; EMOJI = c.cats || {}; render(); }
+  else { load.textContent = 'Carregando seus lançamentos…'; load.style.display = 'block'; document.getElementById('conteudo').style.display = 'none'; }
+  if (!CFG.u || !CFG.k) { load.style.display = 'block'; load.textContent = 'Painel ainda não configurado: abra pela primeira vez usando o link de instalação que a Claude te mandou.'; return; }
+  var meu = ++REQ; raiz.classList.add('atualizando');
+  fetch(CFG.u + '?api=painel&key=' + encodeURIComponent(CFG.k) + '&ini=' + ini + '&fim=' + fim)
+    .then(function (r) { return r.json(); })
+    .then(function (r) {
+      if (meu !== REQ) return;
+      if (!r.ok) throw new Error(r.erro || 'resposta inválida');
+      DADOS = r; EMOJI = r.cats || {}; render();
+      try { localStorage.setItem(ck, JSON.stringify(r)); } catch (e) {}
+    })
+    .catch(function (e) {
+      if (meu !== REQ) return;
+      if (!c) { load.style.display = 'block'; load.textContent = 'Não consegui carregar os dados (' + e.message + '). Toque em Atualizar para tentar de novo.'; }
+    })
+    .then(function () { if (meu === REQ) raiz.classList.remove('atualizando'); });
+}
+
+/* linha: [data, hora, tipo, valor, valorTerceiro, titular, estab, categoria, grupo, conta, classificacao, descritor] */
+function agregar(rows) {
+  var a = { ent: 0, sai: 0, terc: 0, fat: 0, pend: 0, meses: {}, grupos: {}, cats: {}, contas: {}, estabs: {} };
+  rows.forEach(function (r) {
+    var tipo = r[2], titular = r[5], liq = (+r[3] || 0) - (+r[4] || 0), mes = r[0].slice(0, 7);
+    if (titular === 'Terceiro') { a.terc += +r[3] || 0; return; }
+    a.terc += +r[4] || 0;
+    if (r[10] === 'Pendente' || titular === 'A confirmar') a.pend++;
+    if (r[7] === 'Pagamento de fatura') a.fat += liq;
+    a.meses[mes] = a.meses[mes] || { e: 0, s: 0 };
+    if (tipo === 'Entrada') { a.ent += liq; a.meses[mes].e += liq; }
+    if (tipo !== 'Saída') return;
+    a.sai += liq; a.meses[mes].s += liq;
+    var g = r[8] || 'Sem categoria', c = r[7] || 'Sem categoria', k = r[9] || 'Sem cartão/conta', e = r[6] || 'Sem nome';
+    a.grupos[g] = (a.grupos[g] || 0) + liq; a.cats[c] = (a.cats[c] || 0) + liq;
+    a.contas[k] = (a.contas[k] || 0) + liq; a.estabs[e] = (a.estabs[e] || 0) + liq;
+  });
+  return a;
+}
+
+function topN(obj, n) { return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, n); }
+
+function barras(id, pares, rotulo) {
+  var el = document.getElementById(id);
+  if (!pares.length) { el.innerHTML = '<div class="muted">Sem gastos no período.</div>'; return; }
+  var max = pares[0][1] || 1, tot = pares.reduce(function (s, p) { return s + p[1]; }, 0);
+  el.innerHTML = pares.map(function (p) {
+    var nome = rotulo ? rotulo(p[0]) : p[0], pct = Math.round(p[1] / tot * 100);
+    return '<div class="hbar" data-tip="' + esc(nome) + ': ' + brl(p[1]) + ' (' + pct + '%)">' +
+      '<span class="name" title="' + esc(nome) + '">' + esc(nome) + '</span>' +
+      '<span class="num">' + brl(p[1]) + '<span class="pct">' + pct + '%</span></span>' +
+      '<span class="track"><span class="fill" style="display:block;width:' + Math.max(1, p[1] / max * 100) + '%"></span></span></div>';
+  }).join('');
+}
+
+function mensal(meses) {
+  var ks = Object.keys(meses).sort(), el = document.getElementById('mensal');
+  if (!ks.length) { el.innerHTML = '<div class="muted">Sem dados.</div>'; return; }
+  var W = Math.max(300, el.clientWidth || 600), H = 200, pl = 50, pr = 4, pb = 26, pt = 10;
+  var max = 0; ks.forEach(function (k) { max = Math.max(max, meses[k].e, meses[k].s); }); max = max || 1;
+  var passo = passoBom(max / 3), topo = Math.ceil(max / passo) * passo;
+  var bw = (W - pl - pr) / ks.length, barw = Math.max(3, Math.min(24, (bw - 10) / 2)), y = function (v) { return pt + (H - pt - pb) * (1 - v / topo); };
+  var cada = Math.max(1, Math.ceil(ks.length / Math.floor((W - pl) / 46)));
+  var s = '<svg width="100%" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Entradas e saídas por mês">';
+  for (var v = 0; v <= topo + 1e-9; v += passo) { var yy = y(v); s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + (v === 0 ? 'var(--axis)' : 'var(--grid)') + '"/><text x="' + (pl - 8) + '" y="' + (yy + 4) + '" text-anchor="end">' + eixoK(v) + '</text>'; }
+  ks.forEach(function (k, i) {
+    var x0 = pl + i * bw + (bw - (barw * 2 + 2)) / 2, m = meses[k], mi = +k.slice(5) - 1, lbl = MESES[mi] + '/' + k.slice(2, 4);
+    [['e', 'var(--series-1)', 'Entradas'], ['s', 'var(--series-2)', 'Saídas']].forEach(function (b, j) {
+      var v = m[b[0]], yy = y(v), hh = Math.max(0, H - pb - yy), xx = x0 + j * (barw + 2), r = Math.min(4, hh, barw / 2);
+      if (hh <= 0) return;
+      var d = 'M' + xx + ',' + (H - pb) + 'V' + (yy + r) + 'Q' + xx + ',' + yy + ' ' + (xx + r) + ',' + yy + 'H' + (xx + barw - r) + 'Q' + (xx + barw) + ',' + yy + ' ' + (xx + barw) + ',' + (yy + r) + 'V' + (H - pb) + 'Z';
+      s += '<path d="' + d + '" fill="' + b[1] + '"/>';
+    });
+    s += '<rect x="' + (pl + i * bw) + '" y="0" width="' + bw + '" height="' + H + '" fill="transparent" data-tip="' + lbl + ' — Entradas ' + brl(m.e) + ' · Saídas ' + brl(m.s) + ' · Saldo ' + brl(m.e - m.s) + '"/>';
+    if ((ks.length - 1 - i) % cada === 0) s += '<text x="' + (pl + i * bw + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + (ks.length > 1 && (mi === 0 || i === 0) && ks[0].slice(0, 4) !== ks[ks.length - 1].slice(0, 4) ? lbl : MESES[mi]) + '</text>';
+  });
+  el.innerHTML = s + '</svg>';
+}
+
+function tiles(a) {
+  var saldo = a.ent - a.sai, taxaN = a.ent > 0 ? Math.round(saldo / a.ent * 100) : null, taxa = taxaN !== null ? taxaN + '%' : '—';
+  var frase = a.ent > 0
+    ? (saldo >= 0 ? 'Sobrou <b>' + taxa + '</b> <span class="muted">de tudo que entrou</span>' : 'Faltou: as saídas passaram as entradas em <b>' + Math.abs(taxaN) + '%</b>')
+    : (saldo >= 0 ? 'Sem entradas no período' : 'Faltou: não houve entradas no período');
+  var meter = a.ent > 0 && saldo > 0
+    ? '<div class="meter" role="img" aria-label="Taxa de poupança: ' + taxa + '"><span style="width:' + Math.min(100, taxaN) + '%"></span></div><div class="meter-lbl"><span>Taxa de poupança</span><span>' + taxa + '</span></div>'
+    : '<div class="meter" role="img" aria-label="Taxa de poupança: ' + taxa + '"></div><div class="meter-lbl"><span>Taxa de poupança</span><span>' + taxa + '</span></div>';
+  var hero = '<div class="hero"><div class="lbl">Saldo do período</div><div class="val ' + (saldo >= 0 ? '' : 'neg') + '">' + valorGrande(saldo) + '</div><div class="frase">' + frase + '</div>' + meter + '</div>';
+  var t = [
+    ['Entradas', brl(a.ent), 'só a sua parte', ''],
+    ['Saídas', brl(a.sai), a.fat ? 'faturas pagas: ' + brl(a.fat) + ' (fora)' : 'gastos do período', ''],
+    ['De terceiros', brl(a.terc), 'fora das suas contas', 'menor'],
+    [(a.pend ? ICO_ALERTA : ICO_OK) + 'Pendentes', String(a.pend), a.pend ? 'responda no Telegram' : 'tudo classificado', a.pend ? 'menor alerta' : 'menor']
+  ];
+  document.getElementById('tiles').innerHTML = hero + t.map(function (x) { return '<div class="tile ' + x[3] + '"><div class="lbl">' + x[0] + '</div><div class="val">' + x[1] + '</div><div class="sub">' + x[2] + '</div></div>'; }).join('');
+}
+
+function tabela() {
+  var q = document.getElementById('busca').value.toLowerCase();
+  var rows = DADOS.rows.slice().sort(function (x, y) { return (y[0] + y[1]).localeCompare(x[0] + x[1]); }).filter(function (r) {
+    return !q || [r[6], r[7], r[9], r[11]].join(' ').toLowerCase().indexOf(q) >= 0;
+  });
+  var html = rows.slice(0, 300).map(function (r) {
+    var tipo = r[2], cls = tipo === 'Entrada' ? 'pos' : '', sinal = tipo === 'Entrada' ? '+' : (tipo === 'Saída' ? '−' : '');
+    var tags = '';
+    if (r[5] === 'Terceiro') tags += ' <span class="tag">terceiro</span>';
+    else if (+r[4] > 0) tags += ' <span class="tag">' + brl(+r[4]) + ' de terceiro</span>';
+    if (r[5] === 'A confirmar' || r[10] === 'Pendente') tags += ' <span class="tag warn">pendente</span>';
+    if (tipo === 'Interna') tags += ' <span class="tag">interna</span>';
+    var cat = r[7] ? (EMOJI[r[7]] ? EMOJI[r[7]] + ' ' : '') + esc(r[7]) : '<span class="muted">—</span>';
+    return '<tr><td>' + r[0].slice(8, 10) + '/' + r[0].slice(5, 7) + '</td><td>' + esc(r[6] || r[11]) + tags + '</td><td>' + cat + '</td><td>' + esc(r[9]) + '</td><td class="v ' + cls + '">' + sinal + brl(+r[3]) + '</td></tr>';
+  }).join('');
+  document.getElementById('tbody').innerHTML = html || '<tr><td colspan="5" class="muted">Nada encontrado.</td></tr>';
+  document.getElementById('rodape').innerHTML = rows.length + ' lançamento(s)' + (rows.length > 300 ? ' — mostrando 300' : '') + (DADOS.planilha ? ' · <a href="' + DADOS.planilha + '" target="_blank">Abrir planilha</a>' : '');
+}
+
+function render() {
+  var a = agregar(DADOS.rows);
+  document.getElementById('periodoLbl').textContent = rotuloPeriodo() || ' ';
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('conteudo').style.display = 'block';
+  tiles(a); mensal(a.meses);
+  barras('grupos', topN(a.grupos, 6));
+  barras('cats', topN(a.cats, 8), function (c) { return (EMOJI[c] ? EMOJI[c] + ' ' : '') + c; });
+  barras('contas', topN(a.contas, 8));
+  barras('estabs', topN(a.estabs, 8));
+  tabela();
+  mercado();
+  var an = DADOS.analise, ac = document.getElementById('analiseCard');
+  if (an && an.linhas && an.linhas.length) {
+    ac.style.display = 'block';
+    document.getElementById('analise').innerHTML = an.linhas.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '<div class="muted" style="margin-top:8px">Atualizada em ' + esc(an.quando) + '</div>';
+  } else ac.style.display = 'none';
+}
+
+document.querySelectorAll('.chip[data-p]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.querySelectorAll('.chip[data-p]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    var p = periodo(b.getAttribute('data-p')); carregar(iso(p[0]), iso(p[1]));
+  });
+});
+['ini', 'fim'].forEach(function (id) {
+  document.getElementById(id).addEventListener('change', function () {
+    var i = document.getElementById('ini').value, f = document.getElementById('fim').value;
+    if (i && f && i <= f) { document.querySelectorAll('.chip[data-p]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); carregar(i, f); }
+  });
+});
+document.getElementById('busca').addEventListener('input', tabela);
+function recarregar() { var i = document.getElementById('ini').value, f = document.getElementById('fim').value; var ativo = document.querySelector('.chip[data-p][aria-pressed="true"]'); if (ativo) { var p = periodo(ativo.getAttribute('data-p')); carregar(iso(p[0]), iso(p[1])); } else if (i && f) carregar(i, f); }
+document.getElementById('atualizar').addEventListener('click', recarregar);
+var ultimo = Date.now();
+document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - ultimo > 20000) { ultimo = Date.now(); recarregar(); } });
+window.addEventListener('focus', function () { if (Date.now() - ultimo > 20000) { ultimo = Date.now(); recarregar(); } });
+// ---------- mercado ----------
+// linhas: [data, mercado, produto, unidade, preco, qtd, total, categoria, marca]
+var PROD = [], PROD_SEL = null;
+function unid(u) { return u === 'kg' ? '/kg' : (u === 'l' ? '/L' : ''); }
+function dm(d) { return d.slice(8, 10) + '/' + d.slice(5, 7); }
+function dias(a, b) { return Math.abs((new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00')) / 864e5); }
+function norm(s) { return String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); }
+
+function montarProdutos(lin) {
+  var g = {};
+  lin.forEach(function (r) { var k = norm(r[2]) + '|' + r[3]; (g[k] = g[k] || { nome: r[2], un: r[3], hist: [] }).hist.push(r); });
+  var hoje = lin.length ? lin.reduce(function (m, r) { return r[0] > m ? r[0] : m; }, '') : '';
+  return Object.keys(g).map(function (k) {
+    var p = g[k]; p.hist.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    var ult = p.hist[p.hist.length - 1], pri = p.hist[0];
+    var pm = {};
+    p.hist.forEach(function (r) { if (dias(r[0], hoje) <= 120 && (!pm[r[1]] || pm[r[1]][0] <= r[0])) pm[r[1]] = r; });
+    p.mercados = Object.keys(pm).map(function (m) { return pm[m]; }).sort(function (a, b) { return a[4] - b[4]; });
+    p.ult = ult; p.var = p.hist.length > 1 && pri[0] !== ult[0] ? ult[4] / pri[4] - 1 : null;
+    p.gasto = p.hist.reduce(function (s, r) { return s + (+r[6] || 0); }, 0);
+    return p;
+  }).sort(function (a, b) { return b.hist.length - a.hist.length || b.gasto - a.gasto; });
+}
+
+function mercado() {
+  var lin = DADOS.mercado || [];
+  var resumo = document.getElementById('mercadoResumo'), corpo = document.getElementById('mercadoCorpo');
+  if (!lin.length) {
+    resumo.innerHTML = 'Mande a foto de um cupom do mercado no Telegram (ou o link do QR code da NFC-e) e toque em <b>🧾 Cupom do mercado</b>. Os preços aparecem aqui.';
+    corpo.style.display = 'none'; return;
+  }
+  corpo.style.display = 'block';
+  PROD = montarProdutos(lin);
+  var vars = PROD.filter(function (p) { return p.var !== null; }).map(function (p) { return p.var; }).sort(function (a, b) { return a - b; });
+  var med = vars.length ? vars[Math.floor(vars.length / 2)] : null;
+  var mercs = {}; lin.forEach(function (r) { mercs[r[1]] = 1; });
+  resumo.innerHTML = PROD.length + ' produtos em ' + Object.keys(mercs).length + ' mercado(s), últimos 12 meses' +
+    (med !== null ? '. Inflação do seu mercado (mediana): <b class="' + (med > 0 ? 'neg' : 'pos') + '">' + (med > 0 ? '+' : '') + (med * 100).toFixed(1).replace('.', ',') + '%</b>' : '');
+  listaProdutos();
+  if (PROD_SEL) { var p = PROD.filter(function (x) { return x.nome === PROD_SEL; })[0]; if (p) detalhe(p); else fecharDetalhe(); }
+}
+
+function listaProdutos() {
+  var q = norm(document.getElementById('buscaProd').value);
+  var ps = PROD.filter(function (p) { return !q || norm(p.nome + ' ' + p.hist.map(function (r) { return r[8]; }).join(' ')).indexOf(q) >= 0; });
+  document.getElementById('prodBody').innerHTML = ps.slice(0, 40).map(function (p, i) {
+    var v = p.var === null ? '<span class="muted">—</span>' : '<span class="' + (p.var > 0.02 ? 'neg' : (p.var < -0.02 ? 'pos' : '')) + '">' + (p.var > 0 ? '▲ +' : (p.var < 0 ? '▼ ' : '')) + Math.round(p.var * 100) + '%</span>';
+    var best = p.mercados.length > 1 ? esc(p.mercados[0][1]) + ' <span class="muted">' + brl(p.mercados[0][4]) + '</span>' : '<span class="muted">só 1 mercado</span>';
+    return '<tr class="prod" tabindex="0" role="button" data-i="' + PROD.indexOf(p) + '" aria-selected="' + (p.nome === PROD_SEL) + '"><td>' + esc(p.nome) +
+      ' <span class="muted">· ' + p.hist.length + 'x</span></td><td class="v">' + brl(p.ult[4]) + unid(p.un) + '</td><td class="v">' + v + '</td><td>' + best + '</td></tr>';
+  }).join('') || '<tr><td colspan="4" class="muted">Nenhum produto encontrado.</td></tr>';
+}
+
+function fecharDetalhe() { PROD_SEL = null; document.getElementById('prodDetalhe').style.display = 'none'; listaProdutos(); }
+
+function detalhe(p) {
+  PROD_SEL = p.nome;
+  var el = document.getElementById('prodDetalhe'), h = p.hist;
+  el.style.display = 'block';
+  var W = Math.max(280, Math.min(900, (el.clientWidth || document.getElementById('mercadoCard').clientWidth - 60) - 28)), H = 190, pl = 66, pr = 74, pt = 14, pb = 28;
+  var t0 = new Date(h[0][0] + 'T12:00:00').getTime(), t1 = new Date(h[h.length - 1][0] + 'T12:00:00').getTime();
+  if (t1 === t0) { t0 -= 864e5 * 15; t1 += 864e5 * 15; }
+  var vs = h.map(function (r) { return +r[4]; }), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
+  var pad = (hi - lo) * 0.15 || hi * 0.1 || 1; lo = Math.max(0, lo - pad); hi = hi + pad;
+  var passo = passoBom((hi - lo) / 2); lo = Math.max(0, Math.floor(lo / passo) * passo); hi = Math.ceil(hi / passo) * passo;
+  var x = function (d) { return pl + (W - pl - pr) * (new Date(d + 'T12:00:00').getTime() - t0) / (t1 - t0); };
+  var y = function (v) { return pt + (H - pt - pb) * (1 - (v - lo) / (hi - lo)); };
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Preço de ' + esc(p.nome) + ' ao longo do tempo">';
+  for (var v = lo; v <= hi + 1e-9; v += passo) { var yy = y(v); s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--grid)"/><text x="' + (pl - 8) + '" y="' + (yy + 4) + '" text-anchor="end">' + brl(v) + '</text>'; }
+  s += '<text x="' + pl + '" y="' + (H - 6) + '">' + dm(h[0][0]) + '</text><text x="' + (W - pr) + '" y="' + (H - 6) + '" text-anchor="end">' + dm(h[h.length - 1][0]) + '</text>';
+  var pts = h.map(function (r) { return x(r[0]) + ',' + y(+r[4]); });
+  s += '<polygon fill="var(--series-1)" fill-opacity=".1" points="' + x(h[0][0]) + ',' + y(lo) + ' ' + pts.join(' ') + ' ' + x(h[h.length - 1][0]) + ',' + y(lo) + '"/>';
+  s += '<polyline fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' + pts.join(' ') + '"/>';
+  h.forEach(function (r) {
+    var tipTxt = dm(r[0]) + ' · ' + r[1] + (r[8] ? ' · ' + r[8] : '') + ' · ' + brl(+r[4]) + unid(p.un);
+    s += '<circle cx="' + x(r[0]) + '" cy="' + y(+r[4]) + '" r="14" fill="transparent" data-tip="' + esc(tipTxt) + '"/>' +
+      '<circle cx="' + x(r[0]) + '" cy="' + y(+r[4]) + '" r="4" fill="var(--series-1)" stroke="var(--surface-0)" stroke-width="2" pointer-events="none"/>';
+  });
+  var u = h[h.length - 1];
+  s += '<text x="' + (x(u[0]) + 10) + '" y="' + (y(+u[4]) + 4) + '" style="fill:var(--text-primary);font-weight:650">' + brl(+u[4]) + '</text></svg>';
+  var tb = '<table style="margin-top:10px"><thead><tr><th>Mercado</th><th style="text-align:right">Último preço</th><th style="text-align:right">Quando</th></tr></thead><tbody>' +
+    p.mercados.map(function (r, i) { return '<tr><td>' + esc(r[1]) + (i === 0 && p.mercados.length > 1 ? '<span class="melhor">✓ mais barato</span>' : '') + '</td><td class="v">' + brl(+r[4]) + unid(p.un) + '</td><td class="v">' + dm(r[0]) + '</td></tr>'; }).join('') + '</tbody></table>';
+  var conclusao = p.mercados.length > 1
+    ? 'Mais barato agora no <b>' + esc(p.mercados[0][1]) + '</b>: ' + brl(p.mercados[0][4]) + unid(p.un) + ' (' + Math.round((1 - p.mercados[0][4] / p.mercados[p.mercados.length - 1][4]) * 100) + '% a menos que no ' + esc(p.mercados[p.mercados.length - 1][1]) + ').'
+    : 'Ainda só tenho preço de um mercado nos últimos 120 dias.';
+  el.innerHTML = '<div class="topo-d"><h3>' + esc(p.nome) + '</h3><button class="voltar" id="fecharProd" aria-label="Fechar detalhe do produto"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div><div class="conclusao">' + conclusao + '</div>' + s + tb;
+  document.getElementById('fecharProd').addEventListener('click', fecharDetalhe);
+  listaProdutos();
+}
+
+document.getElementById('buscaProd').addEventListener('input', listaProdutos);
+document.getElementById('prodBody').addEventListener('click', function (e) {
+  var tr = e.target.closest('tr.prod'); if (tr) { detalhe(PROD[+tr.getAttribute('data-i')]); document.getElementById('prodDetalhe').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+});
+document.getElementById('prodBody').addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter' && e.key !== ' ') return; var tr = e.target.closest('tr.prod'); if (tr) { e.preventDefault(); detalhe(PROD[+tr.getAttribute('data-i')]); }
+});
+
+var tip = document.getElementById('tip');
+document.addEventListener('mousemove', function (e) {
+  if (toque) return; // no iPhone o toque gera um mousemove falso que prendia a caixinha
+  var t = e.target.closest ? e.target.closest('[data-tip]') : null;
+  if (!t) { tip.style.display = 'none'; return; }
+  tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block';
+  tip.style.left = Math.min(e.clientX + 12, window.innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+});
+document.addEventListener('touchstart', function (e) {
+  var t = e.target.closest ? e.target.closest('[data-tip]') : null;
+  if (!t) { tip.style.display = 'none'; return; }
+  clearTimeout(tipTimer); toque = true;
+  var p = e.touches[0]; tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block';
+  tip.style.left = Math.max(8, Math.min(p.clientX - tip.offsetWidth / 2, window.innerWidth - tip.offsetWidth - 8)) + 'px';
+  var topo = p.clientY - tip.offsetHeight - 16; if (topo < 8) topo = p.clientY + 24;
+  tip.style.top = topo + 'px';
+}, { passive: true });
+// some sozinho depois do toque, ao rolar a tela ou ao trocar de aba
+var tipTimer = null, toque = false;
+function esconderTip() { clearTimeout(tipTimer); tip.style.display = 'none'; }
+document.addEventListener('touchend', function () { clearTimeout(tipTimer); tipTimer = setTimeout(esconderTip, 1800); }, { passive: true });
+window.addEventListener('scroll', esconderTip, { passive: true });
+document.addEventListener('visibilitychange', esconderTip);
+document.addEventListener('mouseleave', esconderTip);
+
+var p0 = periodo('mes'); carregar(iso(p0[0]), iso(p0[1]));
+</script>
+</body>
+</html>
