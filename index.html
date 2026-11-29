@@ -6,8 +6,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Finanças">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#eef1ef" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d1110" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f2f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="robots" content="noindex, nofollow">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="icon" href="icone-180.png">
@@ -22,41 +22,44 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   /* ---------- tokens ---------- */
   :root, .viz-root {
     color-scheme: light;
-    --plane: #eef1ef; --surface-0: #f5f7f6; --surface-1: #ffffff;
-    --border: rgba(20, 33, 27, .10); --border-strong: rgba(20, 33, 27, .18);
-    --text-primary: #14211b; --text-secondary: #56625c; --text-tertiary: #67726c;
-    --grid: #e6e9e7; --axis: #c2c7c4;
+    --plane: #f2f2f6; --surface-0: #f7f7fa; --surface-1: #ffffff;
+    --border: rgba(16, 16, 24, .08); --border-strong: rgba(16, 16, 24, .16);
+    --text-primary: #111116; --text-secondary: #5c5c66; --text-tertiary: #6e6e78;
+    --grid: #e8e8ee; --axis: #c4c4cc;
+    --accent-soft: rgba(37, 125, 224, .08);
     --series-1: #257de0; --series-2: #f47230;
     --meter-track: #cce3fd;
     --good: #006c10; --critical: #c8282a; --warning: #8a5d00;
     --warning-bg: #fff4d6; --link: #1b64be;
-    --shadow: 0 1px 2px rgba(20, 33, 27, .05);
+    --shadow: 0 1px 2px rgba(16, 16, 24, .04), 0 4px 14px rgba(16, 16, 24, .04);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-tema="claro"]), :root:not([data-tema="claro"]) .viz-root {
       color-scheme: dark;
-      --plane: #0d1110; --surface-0: #1c2220; --surface-1: #161b19;
-      --border: rgba(255, 255, 255, .08); --border-strong: rgba(255, 255, 255, .16);
-      --text-primary: #e7ece9; --text-secondary: #9ea9a3; --text-tertiary: #87918c;
-      --grid: #262c29; --axis: #444b47;
+      --plane: #000000; --surface-0: #1c1c1f; --surface-1: #121214;
+      --border: rgba(255, 255, 255, .08); --border-strong: rgba(255, 255, 255, .15);
+      --text-primary: #f2f2f5; --text-secondary: #a1a1aa; --text-tertiary: #8b8b94;
+      --grid: #232326; --axis: #3f3f46;
+      --accent-soft: rgba(51, 140, 237, .12);
       --series-1: #338ced; --series-2: #e76624;
       --meter-track: #1d3350;
       --good: #53c556; --critical: #f07374; --warning: #e0ac2c;
-      --warning-bg: #2e2510; --link: #6aabf1;
+      --warning-bg: #2a2212; --link: #6aabf1;
       --shadow: none;
     }
   }
 
   :root[data-tema="escuro"], :root[data-tema="escuro"] .viz-root {
       color-scheme: dark;
-      --plane: #0d1110; --surface-0: #1c2220; --surface-1: #161b19;
-      --border: rgba(255, 255, 255, .08); --border-strong: rgba(255, 255, 255, .16);
-      --text-primary: #e7ece9; --text-secondary: #9ea9a3; --text-tertiary: #87918c;
-      --grid: #262c29; --axis: #444b47;
+      --plane: #000000; --surface-0: #1c1c1f; --surface-1: #121214;
+      --border: rgba(255, 255, 255, .08); --border-strong: rgba(255, 255, 255, .15);
+      --text-primary: #f2f2f5; --text-secondary: #a1a1aa; --text-tertiary: #8b8b94;
+      --grid: #232326; --axis: #3f3f46;
+      --accent-soft: rgba(51, 140, 237, .12);
       --series-1: #338ced; --series-2: #e76624;
       --meter-track: #1d3350;
       --good: #53c556; --critical: #f07374; --warning: #e0ac2c;
-      --warning-bg: #2e2510; --link: #6aabf1;
+      --warning-bg: #2a2212; --link: #6aabf1;
       --shadow: none;
   }
 
@@ -186,6 +189,30 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   svg text { fill: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; font-family: inherit; }
   #mensal { margin: 0 -4px; }
 
+  /* ---------- acabamento ---------- */
+  .filters { position: sticky; top: 0; z-index: 6; padding-top: 8px; padding-bottom: 8px; margin-bottom: 6px;
+    background: color-mix(in srgb, var(--plane) 82%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px); }
+  .chip[aria-pressed="true"] { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  .hero { background: linear-gradient(160deg, var(--accent-soft), transparent 70%), var(--surface-1); border: 1px solid var(--border); border-radius: 22px; padding: 18px 18px 16px; box-shadow: var(--shadow); }
+  .tile { border-radius: 16px; transition: transform .12s ease, border-color .12s ease; }
+  .tile[data-f]:hover, .mini > div[data-f]:hover { border-color: var(--border-strong); }
+  .tile[data-f]:active, .mini > div[data-f]:active, .hbar[data-f]:active { transform: scale(.985); }
+  .card { border-radius: 20px; scroll-margin-top: 70px; }
+  .secao { scroll-margin-top: 70px; }
+  .card-head h2 { font-size: 17px; }
+  .secao { text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+  .atalhos { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 14px; padding: 0 16px; }
+  .atalhos::-webkit-scrollbar { display: none; }
+  .atalhos a { flex: none; font-size: 13px; font-weight: 550; color: var(--text-secondary); text-decoration: none; padding: 7px 12px; border-radius: 999px; background: var(--surface-1); border: 1px solid var(--border); }
+  .atalhos a:active { background: var(--accent-soft); color: var(--series-1); }
+  .hint-itens { display: flex; align-items: center; gap: 8px; background: var(--accent-soft); color: var(--text-primary); border-radius: 12px; padding: 9px 12px; margin: 0 0 12px; }
+  .hint-itens button { margin-left: auto; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+  #topoBtn { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 8; width: 46px; height: 46px; border-radius: 23px; border: 0; background: var(--series-1); color: #fff; font-size: 20px; box-shadow: 0 6px 18px rgba(0,0,0,.25); cursor: pointer; display: none; }
+  #topoBtn.ver { display: block; }
+  .lanc tbody tr[data-e]:active { background: var(--surface-0); }
+  .mini > div { background: var(--surface-0); border-color: transparent; }
+  #filtroBox { background: var(--accent-soft); border-color: transparent; }
+
   /* tooltip */
   #tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); border-radius: 10px; padding: 8px 11px; font-size: 13px; line-height: 1.35; max-width: 280px; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); display: none; z-index: 10; font-variant-numeric: tabular-nums; }
 
@@ -295,7 +322,10 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   <div id="loading">Carregando seus lançamentos…</div>
   <div id="conteudo" style="display:none">
     <div class="tiles" id="tiles"></div>
-    <div class="hint-itens">🔍 Toque em qualquer número ou barra para ver exatamente quais lançamentos foram somados.</div>
+    <nav class="atalhos" aria-label="Ir para">
+      <a href="#fixosCard">📌 Fixos</a><a href="#secMensal">📊 Por mês</a><a href="#secOnde">🧭 Para onde foi</a><a href="#mercadoCard">🛒 Mercado</a><a href="#secLanc">🧾 Lançamentos</a>
+    </nav>
+    <div class="hint-itens" id="dica">🔍 <span>Toque em qualquer número ou barra para ver os lançamentos somados — e em um lançamento para corrigir.</span><button type="button" id="fecharDica" aria-label="Fechar dica">×</button></div>
     <div class="card analise-card" id="analiseCard" style="display:none"><div class="card-head"><h2>🔎 Análise dos seus dados</h2></div><div id="analise"></div></div>
     <div class="card" id="fixosCard">
       <div class="card-head"><h2>📌 Gastos fixos e variáveis</h2><span class="muted" id="fixosSub"></span></div>
@@ -303,7 +333,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
       <div id="fixosItens"></div>
       <div class="mini" id="fixosMini"></div>
     </div>
-    <div class="card">
+    <div class="card" id="secMensal">
       <div class="card-head">
         <h2>Entradas e saídas por mês</h2>
         <div class="legend"><span><span class="sw" style="background:var(--series-1)"></span>Entradas</span><span><span class="sw" style="background:var(--series-2)"></span>Saídas</span></div>
@@ -316,7 +346,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
       <div id="patInst"></div>
       <div id="patMetas"></div>
     </div>
-    <div class="secao">Para onde foi o dinheiro</div>
+    <div class="secao" id="secOnde">Para onde foi o dinheiro</div>
     <div class="grid2">
       <div class="card"><div class="card-head"><h2>Por grupo</h2></div><div id="grupos"></div></div>
       <div class="card"><div class="card-head"><h2>Por categoria</h2></div><div id="cats"></div></div>
@@ -332,7 +362,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
         <div class="tablewrap"><table class="prods"><thead><tr><th>Produto</th><th style="text-align:right">Último</th><th style="text-align:right">Variação</th><th>Mais barato em</th></tr></thead><tbody id="prodBody"></tbody></table></div>
       </div>
     </div>
-    <div class="card">
+    <div class="card" id="secLanc">
       <div class="card-head"><h2 id="lancTitulo">Lançamentos</h2></div>
       <div id="filtroBox" role="status"></div>
       <div class="busca"><input type="search" id="busca" placeholder="Buscar lugar, categoria, cartão…" aria-label="Buscar lançamentos"></div>
@@ -341,6 +371,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
     </div>
   </div>
   <div id="tip"></div>
+  <button type="button" id="topoBtn" aria-label="Voltar ao topo">↑</button>
   <div id="edFundo" role="dialog" aria-modal="true" aria-labelledby="edTitulo">
     <div id="edCaixa">
       <h3 id="edTitulo">Corrigir lançamento</h3>
@@ -374,7 +405,7 @@ function temaEscuro() { var a = document.documentElement.getAttribute('data-tema
 function aplicarTema() {
   var esc = temaEscuro();
   document.documentElement.classList.toggle('escuro', esc);
-  document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.setAttribute('content', esc ? '#0d1110' : '#eef1ef'); m.removeAttribute('media'); });
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.setAttribute('content', esc ? '#000000' : '#f2f2f6'); m.removeAttribute('media'); });
 }
 aplicarTema();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarTema);
@@ -571,6 +602,17 @@ document.getElementById('edSalvar').addEventListener('click', function () {
   }, function (e) { msg.textContent = '⚠️ Não salvou: ' + e + '. Tente de novo ou use "Corrigir no Telegram".'; btn.disabled = false; });
 });
 
+(function () {
+  var dica = document.getElementById('dica');
+  try { if (localStorage.getItem('cf_dica') === '1') dica.style.display = 'none'; } catch (e) {}
+  document.getElementById('fecharDica').addEventListener('click', function () { dica.style.display = 'none'; try { localStorage.setItem('cf_dica', '1'); } catch (e) {} });
+  var topo = document.getElementById('topoBtn');
+  window.addEventListener('scroll', function () { topo.classList.toggle('ver', window.scrollY > 900); }, { passive: true });
+  topo.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  document.querySelectorAll('.atalhos a').forEach(function (a) {
+    a.addEventListener('click', function (e) { var el = document.querySelector(a.getAttribute('href')); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+  });
+})();
 var REGRA_SAIDAS = 'Entram: todas as suas saídas (compras, Pix, contas, tarifas), só a sua parte quando um gasto é dividido com terceiro. Não entram: pagamento de fatura (as compras do cartão já contam uma a uma), saídas de terceiros e transferências entre suas contas.';
 
 function topN(obj, n) { return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, n); }
