@@ -159,6 +159,21 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   .mini > div { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
   .mini b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
   [data-f] { cursor: pointer; }
+  tr[data-e] { cursor: pointer; }
+  tr[data-e]:hover td { background: var(--surface-0); }
+  .lapis { color: var(--series-1); font-size: 12px; white-space: nowrap; }
+  #edFundo { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; z-index: 20; align-items: flex-end; justify-content: center; }
+  #edFundo.aberto { display: flex; }
+  #edCaixa { background: var(--surface-1); color: var(--text-primary); width: 100%; max-width: 520px; max-height: 92vh; overflow: auto; border-radius: 18px 18px 0 0; padding: 18px 18px 22px; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
+  @media (min-width: 640px) { #edFundo { align-items: center; } #edCaixa { border-radius: 18px; } }
+  #edCaixa h3 { margin: 0 0 4px; font-size: 18px; }
+  #edCaixa label { display: block; font-size: 13px; color: var(--text-secondary); margin: 12px 0 4px; }
+  #edCaixa select, #edCaixa input[type=text] { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-0); color: var(--text-primary); }
+  #edCaixa .linha { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
+  #edCaixa .botoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  #edCaixa .botoes button, #edCaixa .botoes a { font: inherit; font-size: 15px; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-0); color: var(--text-primary); text-decoration: none; cursor: pointer; }
+  #edCaixa .botoes .prim { background: var(--series-1); border-color: var(--series-1); color: #fff; font-weight: 600; }
+  #edMsg { margin-top: 10px; font-size: 14px; min-height: 1em; }
   .hbar[data-f]:hover .name, .hbar[data-f]:focus-visible .name { text-decoration: underline; }
   .tile[data-f] .sub::after, .mini > div[data-f] .muted:last-child::after { content: ' · ver itens ›'; color: var(--series-1); }
   .hint-itens { font-size: 13px; color: var(--text-secondary); margin: -4px 0 10px; }
@@ -326,6 +341,21 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
     </div>
   </div>
   <div id="tip"></div>
+  <div id="edFundo" role="dialog" aria-modal="true" aria-labelledby="edTitulo">
+    <div id="edCaixa">
+      <h3 id="edTitulo">Corrigir lançamento</h3>
+      <div class="muted" id="edInfo"></div>
+      <label for="edCat">Categoria</label><select id="edCat"></select>
+      <label for="edNome">Nome do lugar</label><input type="text" id="edNome" autocomplete="off">
+      <label for="edNat">Gasto fixo ou variável? <span class="muted">(vale para todos com este nome)</span></label>
+      <select id="edNat"><option value="">Deixar como está</option><option value="Fixo">🧱 Fixo (vem todo mês)</option><option value="Variável">🎲 Variável (eventual)</option><option value="auto">🤖 Automático (o sistema decide)</option></select>
+      <label for="edTit">De quem é</label>
+      <select id="edTit"><option value="Meu">💚 Meu</option><option value="Terceiro">👤 De outra pessoa (não conta nos meus gastos)</option></select>
+      <div class="linha"><input type="checkbox" id="edLembrar" checked><label for="edLembrar" style="margin:0">Lembrar este nome e categoria para as próximas (conta 1 das 3 confirmações)</label></div>
+      <div id="edMsg" role="status"></div>
+      <div class="botoes"><button type="button" class="prim" id="edSalvar">Salvar</button><a id="edTg" target="_blank" rel="noopener">Corrigir no Telegram</a><button type="button" id="edFechar">Cancelar</button></div>
+    </div>
+  </div>
 </div>
 <script>
 // Configuração: o link de instalação traz #u=<URL do Apps Script>&k=<chave>. Nada disso fica no código público.
@@ -462,8 +492,9 @@ function fixos(a) {
 /* ---------- "de onde veio esse número": lista exatamente os lançamentos somados ---------- */
 var FONTES = [], FILTRO = null;
 function fonteReg(titulo, itens, total, regra) { FONTES.push({ titulo: titulo, itens: itens, total: total, regra: regra || '' }); return String(FONTES.length - 1); }
+var ULTIMO = null;   // título do último filtro (para manter depois de uma correção)
 function mostrarItens(n) {
-  FILTRO = FONTES[+n] || null;
+  FILTRO = FONTES[+n] || null; ULTIMO = FILTRO ? FILTRO.titulo : null;
   document.getElementById('busca').value = '';
   tabela();
   var card = document.getElementById('lancTitulo');
@@ -472,11 +503,74 @@ function mostrarItens(n) {
 document.addEventListener('click', function (e) {
   var t = e.target.closest ? e.target.closest('[data-f]') : null;
   if (t) { e.preventDefault(); mostrarItens(t.getAttribute('data-f')); return; }
-  if (e.target.id === 'limparFiltro') { FILTRO = null; tabela(); }
+  if (e.target.id === 'limparFiltro') { FILTRO = null; ULTIMO = null; tabela(); return; }
+  var tr = e.target.closest ? e.target.closest('tr[data-e]') : null;
+  if (tr) abrirEdicao(+tr.getAttribute('data-e'));
 });
 document.addEventListener('keydown', function (e) {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('data-f') !== null) { e.preventDefault(); mostrarItens(e.target.getAttribute('data-f')); }
 });
+/* ---------- corrigir um lançamento pelo painel ---------- */
+var EDITANDO = null;
+function abrirEdicao(i) {
+  var r = DADOS.rows[i]; if (!r) return;
+  EDITANDO = i;
+  var id = r[15], dividido = !!r[16];
+  document.getElementById('edInfo').innerHTML = esc(r[0].slice(8, 10) + '/' + r[0].slice(5, 7)) + ' · <b>' + brl(+r[3]) + '</b> · ' + esc(r[9] || '') +
+    (r[11] ? '<br>Como veio do banco: <code>' + esc(r[11]) + '</code>' : '') +
+    (dividido ? '<br>⚠️ Parte de um Pix dividido (' + esc(r[16]) + '): a categoria das partes é automática.' : '');
+  var sel = document.getElementById('edCat'), lista = DADOS.catsLista || Object.keys(EMOJI).map(function (n) { return [n, EMOJI[n], '']; });
+  var tipo = r[2] === 'Interna' ? null : r[2];
+  sel.innerHTML = lista.filter(function (c) { return !tipo || !c[2] || c[2] === tipo || c[2] === 'Interna'; }).map(function (c) {
+    return '<option value="' + esc(c[0]) + '"' + (c[0] === r[7] ? ' selected' : '') + '>' + esc(c[1] + ' ' + c[0]) + '</option>';
+  }).join('') + (r[7] && !lista.some(function (c) { return c[0] === r[7]; }) ? '<option selected>' + esc(r[7]) + '</option>' : '') + (!r[7] ? '<option value="" selected>— escolha —</option>' : '');
+  sel.disabled = dividido;
+  document.getElementById('edNome').value = r[6] || '';
+  document.getElementById('edNome').disabled = dividido;
+  document.getElementById('edNat').value = '';
+  document.getElementById('edTit').value = r[5] === 'Terceiro' ? 'Terceiro' : 'Meu';
+  document.getElementById('edLembrar').checked = !dividido;
+  document.getElementById('edMsg').textContent = r[12] ? 'Hoje conta como: ' + (r[12] === 'Fixo' ? '🧱 fixo' + (r[13] ? ' (' + r[13] + ')' : '') : '🎲 variável') : '';
+  var tg = document.getElementById('edTg');
+  if (DADOS.bot && id) { tg.href = 'https://t.me/' + encodeURIComponent(DADOS.bot) + '?start=ed_' + encodeURIComponent(id); tg.style.display = ''; } else tg.style.display = 'none';
+  document.getElementById('edSalvar').disabled = !id;
+  if (!id) document.getElementById('edMsg').textContent = 'Toque em Atualizar para carregar a versão nova do painel antes de corrigir.';
+  document.getElementById('edFundo').classList.add('aberto');
+}
+function fecharEdicao() { document.getElementById('edFundo').classList.remove('aberto'); EDITANDO = null; }
+document.getElementById('edFechar').addEventListener('click', fecharEdicao);
+document.getElementById('edFundo').addEventListener('click', function (e) { if (e.target.id === 'edFundo') fecharEdicao(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && EDITANDO !== null) fecharEdicao(); });
+function apiEditar(d, ok, erro) {
+  if (typeof CFG !== 'undefined' && CFG.u) {
+    var q = Object.keys(d).map(function (k) { return k + '=' + encodeURIComponent(d[k]); }).join('&');
+    fetch(CFG.u + '?api=editar&key=' + encodeURIComponent(CFG.k) + '&' + q).then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.ok) ok(j); else erro(j && j.erro || 'resposta inválida'); }).catch(function (e) { erro(e.message || String(e)); });
+    return;
+  }
+  google.script.run.withSuccessHandler(function (j) { if (j && j.ok) ok(j); else erro(j && j.erro || 'resposta inválida'); })
+    .withFailureHandler(function (e) { erro(e.message || String(e)); }).editarLancamento(KEY, d);
+}
+document.getElementById('edSalvar').addEventListener('click', function () {
+  var r = DADOS.rows[EDITANDO]; if (!r) return;
+  var d = { id: r[15] }, cat = document.getElementById('edCat').value, nome = document.getElementById('edNome').value.trim();
+  var nat = document.getElementById('edNat').value, tit = document.getElementById('edTit').value;
+  if (!r[16]) { if (cat && cat !== r[7]) d.categoria = cat; else d.confirmar = '1'; if (nome && nome !== r[6]) d.estab = nome; }
+  if (nat) { d.natureza = nat; d.nomeRegra = r[16] ? r[6] : (nome || r[6] || r[11]); }
+  if (tit !== (r[5] === 'Terceiro' ? 'Terceiro' : 'Meu')) d.titular = tit;
+  if (document.getElementById('edLembrar').checked && !r[16]) d.lembrar = '1';
+  var btn = this, msg = document.getElementById('edMsg');
+  btn.disabled = true; msg.textContent = 'Salvando…';
+  apiEditar(d, function (j) {
+    // atualiza na tela na hora; o resto (fixos, totais) vem com a recarga
+    if (d.categoria) r[7] = d.categoria; if (d.estab) r[6] = d.estab; if (d.titular) r[5] = d.titular;
+    if (r[10] === 'Pendente') r[10] = 'Confirmada';
+    msg.textContent = '✅ Salvo: ' + ((j.feito || []).join(' · ') || 'sem mudanças');
+    btn.disabled = false;
+    setTimeout(function () { fecharEdicao(); render(); recarregar(); }, 900);
+  }, function (e) { msg.textContent = '⚠️ Não salvou: ' + e + '. Tente de novo ou use "Corrigir no Telegram".'; btn.disabled = false; });
+});
+
 var REGRA_SAIDAS = 'Entram: todas as suas saídas (compras, Pix, contas, tarifas), só a sua parte quando um gasto é dividido com terceiro. Não entram: pagamento de fatura (as compras do cartão já contam uma a uma), saídas de terceiros e transferências entre suas contas.';
 
 function topN(obj, n) { return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, n); }
@@ -575,7 +669,7 @@ function tabela() {
     var idx = r[r.length - 1], v = FILTRO && conta[idx] !== undefined ? conta[idx] : +r[3];
     var parte = FILTRO && Math.abs(v - (+r[3] || 0)) > 0.009 ? '<div class="muted" style="font-size:12px">de ' + brl(+r[3]) + '</div>' : '';
     var cat = r[7] ? (EMOJI[r[7]] ? EMOJI[r[7]] + ' ' : '') + esc(r[7]) : '<span class="muted">—</span>';
-    return '<tr><td>' + r[0].slice(8, 10) + '/' + r[0].slice(5, 7) + '</td><td>' + esc(r[6] || r[11]) + tags + (r[11] && r[11] !== r[6] ? '<div class="muted" style="font-size:12px">' + esc(r[11]) + '</div>' : '') + '</td><td>' + cat + '</td><td>' + esc(r[9]) + '</td><td class="v ' + cls + '">' + sinal + brl(v) + parte + '</td></tr>';
+    return '<tr data-e="' + idx + '" title="Toque para corrigir"><td>' + r[0].slice(8, 10) + '/' + r[0].slice(5, 7) + '</td><td>' + esc(r[6] || r[11]) + tags + ' <span class="lapis">✏️</span>' + (r[11] && r[11] !== r[6] ? '<div class="muted" style="font-size:12px">' + esc(r[11]) + '</div>' : '') + '</td><td>' + cat + '</td><td>' + esc(r[9]) + '</td><td class="v ' + cls + '">' + sinal + brl(v) + parte + '</td></tr>';
   }).join('');
   document.getElementById('tbody').innerHTML = html || '<tr><td colspan="5" class="muted">Nada encontrado.</td></tr>';
   document.getElementById('rodape').innerHTML = rows.length + ' lançamento(s)' + (!FILTRO && rows.length > 300 ? ' — mostrando 300' : '') + (DADOS.planilha ? ' · <a href="' + DADOS.planilha + '" target="_blank">Abrir planilha</a>' : '');
@@ -584,6 +678,7 @@ function tabela() {
 function render() {
   FONTES = []; FILTRO = null;
   var a = agregar(DADOS.rows);
+  setTimeout(function () { if (ULTIMO) { for (var i = 0; i < FONTES.length; i++) if (FONTES[i].titulo === ULTIMO) { FILTRO = FONTES[i]; tabela(); break; } } }, 0);
   document.getElementById('periodoLbl').textContent = rotuloPeriodo() || '\xa0';
   document.getElementById('loading').style.display = 'none';
   document.getElementById('conteudo').style.display = 'block';
