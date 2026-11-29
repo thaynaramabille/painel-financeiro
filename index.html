@@ -188,6 +188,12 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   .novo-app { display: block; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--series-1); color: #fff; text-decoration: none; font-size: 14px; line-height: 1.35; }
   .novo-app b { display: block; font-size: 15px; }
   .novo-app span { opacity: .9; font-size: 13px; }
+  .pat-total { font-size: 30px; font-weight: 700; letter-spacing: -.02em; margin: -4px 0 8px; font-variant-numeric: tabular-nums; }
+  #patMetas:not(:empty) { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--border); }
+  .meta { padding: 9px 0 4px; }
+  .meta .linha { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+  .meta .linha span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-secondary); }
+  .meta .meter { margin-top: 6px; }
   #loading { padding: 56px 0; text-align: center; color: var(--text-secondary); font-size: 15px; }
 
   /* ---------- celular: tabelas viram lista ---------- */
@@ -262,6 +268,12 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
         <div class="legend"><span><span class="sw" style="background:var(--series-1)"></span>Entradas</span><span><span class="sw" style="background:var(--series-2)"></span>Saídas</span></div>
       </div>
       <div id="mensal"></div>
+    </div>
+    <div class="card" id="patCard" style="display:none">
+      <div class="card-head"><h2>💰 Patrimônio investido</h2><span class="muted" id="patData"></span></div>
+      <div class="pat-total" id="patTotal"></div>
+      <div id="patInst"></div>
+      <div id="patMetas"></div>
     </div>
     <div class="secao">Para onde foi o dinheiro</div>
     <div class="grid2">
@@ -480,6 +492,7 @@ function render() {
   barras('estabs', topN(a.estabs, 8));
   tabela();
   mercado();
+  patrimonio();
   var an = DADOS.analise, ac = document.getElementById('analiseCard');
   if (an && an.linhas && an.linhas.length) {
     ac.style.display = 'block';
@@ -505,6 +518,25 @@ document.getElementById('atualizar').addEventListener('click', recarregar);
 var ultimo = Date.now();
 document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - ultimo > 20000) { ultimo = Date.now(); recarregar(); } });
 window.addEventListener('focus', function () { if (Date.now() - ultimo > 20000) { ultimo = Date.now(); recarregar(); } });
+// ---------- patrimônio ----------
+// linhas: [instituição, nome, tipo, bruto, líquido, meta, data, rendimento]
+function patrimonio() {
+  var p = DADOS.patrimonio || [], card = document.getElementById('patCard');
+  if (!p.length) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  var total = 0, inst = {}, data = '';
+  p.forEach(function (x) { total += +x[3]; inst[x[0]] = (inst[x[0]] || 0) + (+x[3]); if (x[6] > data) data = x[6]; });
+  document.getElementById('patTotal').textContent = brl(total);
+  document.getElementById('patData').textContent = data ? 'saldos de até ' + dm(data) : '';
+  barras('patInst', topN(inst, 10));
+  var metas = p.filter(function (x) { return +x[5] > 0; });
+  document.getElementById('patMetas').innerHTML = metas.map(function (x) {
+    var pct = Math.min(100, Math.round(x[3] / x[5] * 100));
+    return '<div class="meta"><div class="linha"><span>' + esc(x[1]) + ' <span class="muted">· ' + esc(x[0]) + '</span></span><span>' + brl(+x[3]) + ' de ' + brl(+x[5]) + '</span></div>' +
+      '<div class="meter" role="img" aria-label="' + pct + '% da meta"><span style="width:' + pct + '%"></span></div></div>';
+  }).join('');
+}
+
 // ---------- mercado ----------
 // linhas: [data, mercado, produto, unidade, preco, qtd, total, categoria, marca]
 var PROD = [], PROD_SEL = null;
