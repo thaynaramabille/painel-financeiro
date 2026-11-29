@@ -165,6 +165,9 @@
   .voltar { flex: none; width: 44px; height: 44px; margin: -10px -10px 0 0; border: 0; border-radius: 22px; background: none; color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
   .voltar:hover { background: var(--border); color: var(--text-primary); }
 
+  .novo-app { display: block; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--series-1); color: #fff; text-decoration: none; font-size: 14px; line-height: 1.35; }
+  .novo-app b { display: block; font-size: 15px; }
+  .novo-app span { opacity: .9; font-size: 13px; }
   #loading { padding: 56px 0; text-align: center; color: var(--text-secondary); font-size: 15px; }
 
   /* ---------- celular: tabelas viram lista ---------- */
@@ -315,7 +318,7 @@ function carregar(ini, fim) {
   try { c = JSON.parse(localStorage.getItem(ck) || 'null'); } catch (e) {}
   if (c) { DADOS = c; EMOJI = c.cats || {}; render(); }
   else { load.textContent = 'Carregando seus lançamentos…'; load.style.display = 'block'; document.getElementById('conteudo').style.display = 'none'; }
-  if (!CFG.u || !CFG.k) { load.style.display = 'block'; load.textContent = 'Painel ainda não configurado: abra pela primeira vez usando o link de instalação que a Claude te mandou.'; return; }
+  if (!CFG.u || !CFG.k) { load.style.display = 'block'; load.textContent = 'Painel ainda não configurado: abra o painel antigo uma vez e toque no botão azul "Nova versão".'; return; }
   var meu = ++REQ; raiz.classList.add('atualizando');
   fetch(CFG.u + '?api=painel&key=' + encodeURIComponent(CFG.k) + '&ini=' + ini + '&fim=' + fim)
     .then(function (r) { return r.json(); })
