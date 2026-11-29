@@ -1,0 +1,79 @@
+// Widget "Gasto de hoje" — Controle Financeiro (app Scriptable, iPhone)
+// Na primeira vez, o script pede o link do seu painel (o mesmo do ícone na tela inicial)
+// e guarda no Keychain do iPhone. Para trocar o link, rode o script de dentro do app Scriptable.
+
+const CHAVE = 'cf_painel_url';
+
+async function pedirLink() {
+  const a = new Alert();
+  a.title = 'Link do painel';
+  a.message = 'Cole o link do seu painel do Controle Financeiro (o que você abre pela tela inicial).';
+  a.addTextField('https://script.google.com/macros/s/…', Keychain.contains(CHAVE) ? Keychain.get(CHAVE) : '');
+  a.addAction('Salvar');
+  a.addCancelAction('Cancelar');
+  if (await a.presentAlert() === -1) return null;
+  const url = a.textFieldValue(0).trim();
+  if (url) Keychain.set(CHAVE, url);
+  return url;
+}
+
+function brl(v) {
+  return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+async function dados(url) {
+  const r = new Request(url + (url.includes('?') ? '&' : '?') + 'api=hoje');
+  r.timeoutInterval = 20;
+  return await r.loadJSON();
+}
+
+function montar(d, url) {
+  const w = new ListWidget();
+  const escuro = Device.isUsingDarkAppearance();
+  w.backgroundColor = escuro ? new Color('#161b19') : new Color('#ffffff');
+  const cor1 = escuro ? new Color('#e7ece9') : new Color('#14211b');
+  const cor2 = escuro ? new Color('#9ea9a3') : new Color('#56625c');
+  w.setPadding(14, 14, 12, 14);
+  if (url) w.url = url;
+
+  const t = w.addText('Gasto hoje');
+  t.font = Font.mediumSystemFont(13); t.textColor = cor2;
+  w.addSpacer(2);
+
+  if (d && d.ok && d.gastoHoje === undefined) d = { ok: false, erro: 'Link sem a chave do painel' };
+  if (!d || !d.ok) {
+    const e = w.addText(d && d.erro ? d.erro : 'Sem conexão');
+    e.font = Font.systemFont(13); e.textColor = new Color('#c8282a');
+    return w;
+  }
+
+  const v = w.addText(brl(d.gastoHoje));
+  v.font = Font.boldRoundedSystemFont(26); v.textColor = cor1; v.minimumScaleFactor = 0.6; v.lineLimit = 1;
+  const n = w.addText(d.lancamentosHoje ? d.lancamentosHoje + ' compra(s)' : 'nenhuma compra');
+  n.font = Font.systemFont(12); n.textColor = cor2;
+
+  w.addSpacer();
+  if (d.ultimo) {
+    const u = w.addText('Última: ' + d.ultimo.lugar + ' ' + brl(d.ultimo.valor));
+    u.font = Font.systemFont(11); u.textColor = cor2; u.lineLimit = 1; u.minimumScaleFactor = 0.8;
+  }
+  const m = w.addText('No mês: ' + brl(d.gastoMes));
+  m.font = Font.semiboldSystemFont(12); m.textColor = cor1; m.lineLimit = 1; m.minimumScaleFactor = 0.8;
+  const at = w.addText('atualizado ' + d.atualizado);
+  at.font = Font.systemFont(10); at.textColor = cor2;
+
+  w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  return w;
+}
+
+let url = Keychain.contains(CHAVE) ? Keychain.get(CHAVE) : null;
+if (!url || config.runsInApp) url = (await pedirLink()) || url;
+
+let d = null;
+if (url) { try { d = await dados(url); } catch (e) { d = { ok: false, erro: 'Sem conexão' }; } }
+else d = { ok: false, erro: 'Abra o Scriptable e cole o link' };
+
+const widget = montar(d, url);
+if (config.runsInWidget) Script.setWidget(widget);
+else await widget.presentSmall();
+Script.complete();
