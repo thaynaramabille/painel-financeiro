@@ -213,6 +213,14 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   .mini > div { background: var(--surface-0); border-color: transparent; }
   #filtroBox { background: var(--accent-soft); border-color: transparent; }
 
+  .hoje-card { display: flex; align-items: center; gap: 14px; background: var(--series-1); color: #fff; border-radius: 20px; padding: 16px 18px; margin-bottom: 12px; cursor: pointer; box-shadow: 0 6px 20px rgba(37, 125, 224, .25); }
+  .hoje-card:active { transform: scale(.99); }
+  .hoje-card .ic { font-size: 26px; flex: none; }
+  .hoje-card .lbl { font-size: 13px; opacity: .9; font-weight: 550; }
+  .hoje-card .v { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .hoje-card .s { font-size: 13px; opacity: .92; margin-top: 2px; }
+  .hoje-card .seta { margin-left: auto; font-size: 20px; opacity: .8; }
+
   /* tooltip */
   #tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); border-radius: 10px; padding: 8px 11px; font-size: 13px; line-height: 1.35; max-width: 280px; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); display: none; z-index: 10; font-variant-numeric: tabular-nums; }
 
@@ -321,6 +329,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   </details>
   <div id="loading">Carregando seus lançamentos…</div>
   <div id="conteudo" style="display:none">
+    <div class="hoje-card" id="hojeCard" role="button" tabindex="0" style="display:none"></div>
     <div class="tiles" id="tiles"></div>
     <nav class="atalhos" aria-label="Ir para">
       <a href="#fixosCard">📌 Fixos</a><a href="#secMensal">📊 Por mês</a><a href="#secOnde">🧭 Para onde foi</a><a href="#mercadoCard">🛒 Mercado</a><a href="#secLanc">🧾 Lançamentos</a>
@@ -655,6 +664,36 @@ function mensal(meses) {
   el.innerHTML = s + '</svg>';
 }
 
+/* ---------- card "Gasto hoje" (primeiro da tela) ---------- */
+function hoje(a) {
+  var card = document.getElementById('hojeCard'), d = iso(new Date());
+  function pinta(total, n, ult, f, nota) {
+    card.innerHTML = '<div class="ic">💸</div><div><div class="lbl">Gasto hoje</div><div class="v">' + brl(total) + '</div><div class="s">' +
+      (n ? n + (n === 1 ? ' compra' : ' compras') + (ult ? ' · última: ' + esc(ult.lugar) + ' ' + brl(ult.valor) + (ult.hora ? ' às ' + esc(String(ult.hora).slice(0, 5)) : '') : '') : 'nenhuma compra registrada hoje') +
+      (nota ? ' · ' + nota : '') + '</div></div>' + (f !== null ? '<div class="seta">›</div>' : '');
+    if (f !== null) card.setAttribute('data-f', f); else card.removeAttribute('data-f');
+    card.style.display = 'flex';
+  }
+  // 1) o período carregado inclui hoje: calcula com as mesmas regras de "Saídas"
+  var itens = a.L.sai.filter(function (x) { return DADOS.rows[x[0]][0] === d; });
+  var ativo = document.querySelector('.chip[data-p][aria-pressed="true"]'), pi, pf;
+  if (ativo) { var pp = periodo(ativo.getAttribute('data-p')); pi = iso(pp[0]); pf = iso(pp[1]); }
+  else { pi = document.getElementById('ini').value; pf = document.getElementById('fim').value; }
+  var noPeriodo = !!(pi && pf && pi <= d && d <= pf);
+  if (itens.length || noPeriodo) {
+    var tot = itens.reduce(function (s, x) { return s + x[1]; }, 0), ult = null;
+    itens.forEach(function (x) { var r = DADOS.rows[x[0]]; if (!ult || r[1] >= ult.hora) ult = { lugar: r[6] || r[11], valor: x[1], hora: r[1] }; });
+    pinta(tot, itens.length, ult, itens.length ? fonteReg('Gasto hoje', itens, tot, 'Suas saídas de hoje (mesmas regras de "Saídas": só a sua parte, sem fatura paga nem terceiros).') : null);
+    return;
+  }
+  // 2) período sem hoje (ex.: mês passado): busca o resumo do dia (mesmo endereço do widget)
+  if (typeof CFG !== 'undefined' && CFG.u) {
+    fetch(CFG.u + '?api=hoje&key=' + encodeURIComponent(CFG.k)).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) pinta(j.gastoHoje, j.lancamentosHoje, j.ultimo, null, 'atualizado ' + j.atualizado);
+    }).catch(function () { card.style.display = 'none'; });
+  } else card.style.display = 'none';
+}
+
 function tiles(a) {
   var saldo = a.ent - a.sai, taxaN = a.ent > 0 ? Math.round(saldo / a.ent * 100) : null, taxa = taxaN !== null ? taxaN + '%' : '—';
   var frase = a.ent > 0
@@ -724,7 +763,7 @@ function render() {
   document.getElementById('periodoLbl').textContent = rotuloPeriodo() || '\xa0';
   document.getElementById('loading').style.display = 'none';
   document.getElementById('conteudo').style.display = 'block';
-  tiles(a); fixos(a); mensal(a.meses);
+  hoje(a); tiles(a); fixos(a); mensal(a.meses);
   barras('grupos', topN(a.grupos, 6), null, a.L.g, 'Saídas cuja categoria pertence a este grupo. ' + REGRA_SAIDAS);
   barras('cats', topN(a.cats, 8), function (c) { return (EMOJI[c] ? EMOJI[c] + ' ' : '') + c; }, a.L.c, 'Saídas com esta categoria. ' + REGRA_SAIDAS);
   barras('contas', topN(a.contas, 8), null, a.L.k, 'Saídas registradas neste cartão ou conta. ' + REGRA_SAIDAS);
