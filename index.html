@@ -263,7 +263,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   <div id="loading">Carregando seus lançamentos…</div>
   <div id="conteudo" style="display:none">
     <div class="tiles" id="tiles"></div>
-    <div class="card analise-card" id="analiseCard" style="display:none"><div class="card-head"><h2>🐍 Última análise (Python)</h2></div><div id="analise"></div></div>
+    <div class="card analise-card" id="analiseCard" style="display:none"><div class="card-head"><h2>🔎 Análise dos seus dados</h2></div><div id="analise"></div></div>
     <div class="card">
       <div class="card-head">
         <h2>Entradas e saídas por mês</h2>
@@ -505,7 +505,7 @@ function render() {
   var an = DADOS.analise, ac = document.getElementById('analiseCard');
   if (an && an.linhas && an.linhas.length) {
     ac.style.display = 'block';
-    document.getElementById('analise').innerHTML = an.linhas.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '<div class="muted" style="margin-top:8px">Atualizada em ' + esc(an.quando) + '</div>';
+    document.getElementById('analise').innerHTML = an.linhas.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '<div class="muted" style="margin-top:8px">Atualizada sozinha todo dia · última: ' + esc(an.quando) + (an.python ? ' · caderno Python: ' + esc(an.python) : '') + '</div>';
   } else ac.style.display = 'none';
 }
 
