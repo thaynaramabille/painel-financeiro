@@ -158,6 +158,14 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   .mini { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
   .mini > div { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
   .mini b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  [data-f] { cursor: pointer; }
+  .hbar[data-f]:hover .name, .hbar[data-f]:focus-visible .name { text-decoration: underline; }
+  .tile[data-f] .sub::after, .mini > div[data-f] .muted:last-child::after { content: ' · ver itens ›'; color: var(--series-1); }
+  .hint-itens { font-size: 13px; color: var(--text-secondary); margin: -4px 0 10px; }
+  #filtroBox { display: none; background: var(--surface-0); border: 1px solid var(--border-strong); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; line-height: 1.4; }
+  #filtroBox b.t { font-size: 15px; }
+  #filtroBox .ok { color: var(--good, #1a7f37); font-weight: 600; }
+  #filtroBox button { margin-top: 8px; font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
   .legend { display: flex; gap: 16px; font-size: 13px; color: var(--text-secondary); align-items: center; }
   .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
   svg text { fill: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; font-family: inherit; }
@@ -272,6 +280,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   <div id="loading">Carregando seus lançamentos…</div>
   <div id="conteudo" style="display:none">
     <div class="tiles" id="tiles"></div>
+    <div class="hint-itens">🔍 Toque em qualquer número ou barra para ver exatamente quais lançamentos foram somados.</div>
     <div class="card analise-card" id="analiseCard" style="display:none"><div class="card-head"><h2>🔎 Análise dos seus dados</h2></div><div id="analise"></div></div>
     <div class="card" id="fixosCard">
       <div class="card-head"><h2>📌 Gastos fixos e variáveis</h2><span class="muted" id="fixosSub"></span></div>
@@ -309,7 +318,8 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
       </div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>Lançamentos</h2></div>
+      <div class="card-head"><h2 id="lancTitulo">Lançamentos</h2></div>
+      <div id="filtroBox" role="status"></div>
       <div class="busca"><input type="search" id="busca" placeholder="Buscar lugar, categoria, cartão…" aria-label="Buscar lançamentos"></div>
       <div class="tablewrap"><table class="lanc"><thead><tr><th>Data</th><th>Lugar</th><th>Categoria</th><th>Cartão/conta</th><th style="text-align:right">Valor</th></tr></thead><tbody id="tbody"></tbody></table></div>
       <div class="muted rodape" id="rodape"></div>
@@ -404,24 +414,29 @@ function carregar(ini, fim) {
 /* linha: [data, hora, tipo, valor, valorTerceiro, titular, estab, categoria, grupo, conta, classificacao, descritor, natureza (Fixo/Variável), item fixo, Assinatura/Pedido de comida] */
 function agregar(rows) {
   var a = { ent: 0, sai: 0, terc: 0, fat: 0, pend: 0, meses: {}, grupos: {}, cats: {}, contas: {}, estabs: {},
-    fixo: 0, variavel: 0, itens: {}, assin: 0, assinN: 0, assinL: {}, comida: 0, comidaN: 0, temNat: false };
-  rows.forEach(function (r) {
+    fixo: 0, variavel: 0, itens: {}, assin: 0, assinN: 0, assinL: {}, comida: 0, comidaN: 0, temNat: false,
+    // L = quais lançamentos (índice em DADOS.rows + valor que entrou na conta) formam cada número
+    L: { ent: [], sai: [], terc: [], fat: [], int: [], pend: [], g: {}, c: {}, k: {}, e: {}, fixo: [], vari: [], it: {}, assin: [], comida: [] } };
+  var L = a.L, put = function (o, k, x) { (o[k] = o[k] || []).push(x); };
+  rows.forEach(function (r, i) {
     var tipo = r[2], titular = r[5], liq = (+r[3] || 0) - (+r[4] || 0), mes = r[0].slice(0, 7);
-    if (titular === 'Terceiro') { a.terc += +r[3] || 0; return; }
-    a.terc += +r[4] || 0;
-    if (r[10] === 'Pendente' || titular === 'A confirmar') a.pend++;
-    if (r[7] === 'Pagamento de fatura') { a.fat += liq; return; }   // as compras do cartão já contam
+    if (titular === 'Terceiro') { a.terc += +r[3] || 0; L.terc.push([i, +r[3] || 0]); return; }
+    if (+r[4] > 0) { a.terc += +r[4]; L.terc.push([i, +r[4]]); }
+    if (r[10] === 'Pendente' || titular === 'A confirmar') { a.pend++; L.pend.push([i, +r[3] || 0]); }
+    if (r[7] === 'Pagamento de fatura') { a.fat += liq; L.fat.push([i, liq]); return; }   // as compras do cartão já contam
     a.meses[mes] = a.meses[mes] || { e: 0, s: 0 };
-    if (tipo === 'Entrada') { a.ent += liq; a.meses[mes].e += liq; }
+    if (tipo === 'Entrada') { a.ent += liq; a.meses[mes].e += liq; L.ent.push([i, liq]); }
+    if (tipo === 'Interna') L.int.push([i, +r[3] || 0]);
     if (tipo !== 'Saída') return;
     a.sai += liq; a.meses[mes].s += liq;
-    var g = r[8] || 'Sem categoria', c = r[7] || 'Sem categoria', k = r[9] || 'Sem cartão/conta', e = r[6] || 'Sem nome';
+    var g = r[8] || 'Sem categoria', c = r[7] || 'Sem categoria', k = r[9] || 'Sem cartão/conta', e = r[6] || 'Sem nome', x = [i, liq];
+    L.sai.push(x); put(L.g, g, x); put(L.c, c, x); put(L.k, k, x); put(L.e, e, x);
     a.grupos[g] = (a.grupos[g] || 0) + liq; a.cats[c] = (a.cats[c] || 0) + liq;
     a.contas[k] = (a.contas[k] || 0) + liq; a.estabs[e] = (a.estabs[e] || 0) + liq;
     if (r[12]) a.temNat = true;
-    if (r[12] === 'Fixo') { a.fixo += liq; a.itens[r[13] || c] = (a.itens[r[13] || c] || 0) + liq; } else a.variavel += liq;
-    if (r[14] === 'Assinatura' || (r[14] === undefined && c === 'Assinaturas')) { a.assin += liq; a.assinN++; a.assinL[e] = 1; }
-    if (r[14] === 'Pedido de comida' || (r[14] === undefined && c === 'Delivery')) { a.comida += liq; a.comidaN++; }
+    if (r[12] === 'Fixo') { a.fixo += liq; a.itens[r[13] || c] = (a.itens[r[13] || c] || 0) + liq; L.fixo.push(x); put(L.it, r[13] || c, x); } else { a.variavel += liq; L.vari.push(x); }
+    if (r[14] === 'Assinatura' || (r[14] === undefined && c === 'Assinaturas')) { a.assin += liq; a.assinN++; a.assinL[e] = 1; L.assin.push(x); }
+    if (r[14] === 'Pedido de comida' || (r[14] === undefined && c === 'Delivery')) { a.comida += liq; a.comidaN++; L.comida.push(x); }
   });
   return a;
 }
@@ -433,26 +448,47 @@ function fixos(a) {
   var nm = Object.keys(a.meses).length, pf = Math.round(a.fixo / tot * 100);
   document.getElementById('fixosSub').textContent = nm > 1 ? 'média/mês: fixos ' + brl(a.fixo / nm) : '';
   document.getElementById('fixosTopo').innerHTML =
-    '<div class="fx-nums"><div><span class="muted">🧱 Fixos</span><b>' + brl(a.fixo) + '</b><span class="muted">' + pf + '% dos gastos</span></div>' +
-    '<div style="text-align:right"><span class="muted">🎲 Variáveis</span><b>' + brl(a.variavel) + '</b><span class="muted">' + (100 - pf) + '% dos gastos</span></div></div>' +
+    '<div class="fx-nums"><div data-f="' + fonteReg('Gastos fixos', a.L.fixo, a.fixo, 'Gastos que batem com as regras da aba "Gastos fixos" (categoria, palavra-chave ou valor exato), mais os que a rotina automática aprendeu.') + '" role="button" tabindex="0"><span class="muted">🧱 Fixos ›</span><b>' + brl(a.fixo) + '</b><span class="muted">' + pf + '% dos gastos</span></div>' +
+    '<div style="text-align:right" data-f="' + fonteReg('Gastos variáveis', a.L.vari, a.variavel, 'Todas as suas saídas que não batem com nenhuma regra de gasto fixo.') + '" role="button" tabindex="0"><span class="muted">🎲 Variáveis ›</span><b>' + brl(a.variavel) + '</b><span class="muted">' + (100 - pf) + '% dos gastos</span></div></div>' +
     '<div class="split" role="img" aria-label="Fixos ' + pf + '%, variáveis ' + (100 - pf) + '%" data-tip="Fixos ' + brl(a.fixo) + ' · Variáveis ' + brl(a.variavel) + '">' +
     '<span class="fx" style="width:' + pf + '%"></span><span class="vr" style="width:' + (100 - pf) + '%"></span></div>';
-  barras('fixosItens', topN(a.itens, 12));
+  barras('fixosItens', topN(a.itens, 12), null, a.L.it, 'Gastos que caíram nesta regra de gasto fixo.');
   var nAss = Object.keys(a.assinL);
   document.getElementById('fixosMini').innerHTML =
-    '<div><span class="muted">🔁 Assinaturas</span><b>' + brl(a.assin) + '</b><span class="muted">' + (nAss.length ? esc(nAss.slice(0, 3).join(', ')) + (nAss.length > 3 ? '…' : '') : 'nenhuma no período') + '</span></div>' +
-    '<div><span class="muted">🛵 Pedidos de comida</span><b>' + brl(a.comida) + '</b><span class="muted">' + (a.comidaN ? a.comidaN + ' pedido(s) · média ' + brl(a.comida / a.comidaN) : 'nenhum no período') + '</span></div>';
+    '<div data-f="' + fonteReg('Assinaturas', a.L.assin, a.assin, 'Categoria Assinaturas (ou nome de serviço de assinatura, como Netflix ou Spotify).') + '" role="button" tabindex="0"><span class="muted">🔁 Assinaturas</span><b>' + brl(a.assin) + '</b><span class="muted">' + (nAss.length ? esc(nAss.slice(0, 3).join(', ')) + (nAss.length > 3 ? '…' : '') : 'nenhuma no período') + '</span></div>' +
+    '<div data-f="' + fonteReg('Pedidos de comida', a.L.comida, a.comida, 'Categoria Delivery (iFood, Rappi, Aiqfome…). Pix direto para restaurante fica em Restaurante.') + '" role="button" tabindex="0"><span class="muted">🛵 Pedidos de comida</span><b>' + brl(a.comida) + '</b><span class="muted">' + (a.comidaN ? a.comidaN + ' pedido(s) · média ' + brl(a.comida / a.comidaN) : 'nenhum no período') + '</span></div>';
 }
+
+/* ---------- "de onde veio esse número": lista exatamente os lançamentos somados ---------- */
+var FONTES = [], FILTRO = null;
+function fonteReg(titulo, itens, total, regra) { FONTES.push({ titulo: titulo, itens: itens, total: total, regra: regra || '' }); return String(FONTES.length - 1); }
+function mostrarItens(n) {
+  FILTRO = FONTES[+n] || null;
+  document.getElementById('busca').value = '';
+  tabela();
+  var card = document.getElementById('lancTitulo');
+  if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.addEventListener('click', function (e) {
+  var t = e.target.closest ? e.target.closest('[data-f]') : null;
+  if (t) { e.preventDefault(); mostrarItens(t.getAttribute('data-f')); return; }
+  if (e.target.id === 'limparFiltro') { FILTRO = null; tabela(); }
+});
+document.addEventListener('keydown', function (e) {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('data-f') !== null) { e.preventDefault(); mostrarItens(e.target.getAttribute('data-f')); }
+});
+var REGRA_SAIDAS = 'Entram: todas as suas saídas (compras, Pix, contas, tarifas), só a sua parte quando um gasto é dividido com terceiro. Não entram: pagamento de fatura (as compras do cartão já contam uma a uma), saídas de terceiros e transferências entre suas contas.';
 
 function topN(obj, n) { return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, n); }
 
-function barras(id, pares, rotulo) {
+function barras(id, pares, rotulo, fonte, regra) {
   var el = document.getElementById(id);
   if (!pares.length) { el.innerHTML = '<div class="muted">Sem gastos no período.</div>'; return; }
   var max = pares[0][1] || 1, tot = pares.reduce(function (s, p) { return s + p[1]; }, 0);
-  el.innerHTML = pares.map(function (p) {
+  el.innerHTML = pares.map(function (p, j) {
     var nome = rotulo ? rotulo(p[0]) : p[0], pct = Math.round(p[1] / tot * 100);
-    return '<div class="hbar" data-tip="' + esc(nome) + ': ' + brl(p[1]) + ' (' + pct + '%)">' +
+    var f = fonte && fonte[p[0]] ? fonteReg(nome, fonte[p[0]], p[1], regra) : '';
+    return '<div class="hbar"' + (f ? ' data-f="' + f + '" role="button" tabindex="0"' : '') + ' data-tip="' + esc(nome) + ': ' + brl(p[1]) + ' (' + pct + '%)">' +
       '<span class="name" title="' + esc(nome) + '">' + esc(nome) + '</span>' +
       '<span class="num">' + brl(p[1]) + '<span class="pct">' + pct + '%</span></span>' +
       '<span class="track"><span class="fill" style="display:block;width:' + Math.max(1, p[1] / max * 100) + '%"></span></span></div>';
@@ -492,10 +528,13 @@ function tiles(a) {
     ? '<div class="meter" role="img" aria-label="Sobrou do que entrou: ' + taxa + '"><span style="width:' + Math.min(100, taxaN) + '%"></span></div><div class="meter-lbl"><span>Sobrou do que entrou</span><span>' + taxa + '</span></div>'
     : '<div class="meter" role="img" aria-label="Sobrou do que entrou: ' + taxa + '"></div><div class="meter-lbl"><span>Sobrou do que entrou</span><span>' + taxa + '</span></div>';
   var hero = '<div class="hero"><div class="lbl">Saldo do período</div><div class="val ' + (saldo >= 0 ? '' : 'neg') + '">' + valorGrande(saldo) + '</div><div class="frase">' + frase + '</div>' + meter + '</div>';
+  var fE = fonteReg('Entradas', a.L.ent, a.ent, 'Entram: Pix e depósitos recebidos que são seus (salário, bolsa, reembolso…), só a sua parte. Não entram: dinheiro de terceiros e transferências entre suas contas.');
+  var fS = fonteReg('Saídas', a.L.sai, a.sai, REGRA_SAIDAS);
+  var fT = fonteReg('Saídas de terceiros', a.L.terc, a.terc, 'Dinheiro de outra pessoa que passou pelas suas contas (lançamentos marcados como de terceiro, ou a parte de terceiro de um gasto dividido). Não conta nos seus gastos.');
   var t = [
-    ['Entradas', brl(a.ent), 'só a sua parte', ''],
-    ['Saídas', brl(a.sai), a.fat ? 'sem a fatura paga (' + brl(a.fat) + '): as compras do cartão já contam' : 'compras e contas do período', ''],
-    ['Saídas de terceiros', brl(a.terc), 'dinheiro de outra pessoa · não conta nos seus gastos', 'menor'],
+    ['Entradas', brl(a.ent), 'só a sua parte', '', fE],
+    ['Saídas', brl(a.sai), a.fat ? 'sem a fatura paga (' + brl(a.fat) + '): as compras do cartão já contam' : 'compras e contas do período', '', fS],
+    ['Saídas de terceiros', brl(a.terc), 'dinheiro de outra pessoa · não conta nos seus gastos', 'menor', fT],
     [(a.pend ? ICO_ALERTA : ICO_OK) + 'Pendentes', String(a.pend), a.pend ? 'responda no Telegram' : 'tudo classificado', a.pend ? 'menor alerta' : 'menor']
   ];
   // "Pendentes" abre a conversa do bot já com /pendentes escrito (é só tocar em enviar)
@@ -503,40 +542,56 @@ function tiles(a) {
   document.getElementById('tiles').innerHTML = hero + t.map(function (x, i) {
     var dentro = '<div class="lbl">' + x[0] + '</div><div class="val">' + x[1] + '</div><div class="sub">' + x[2] + (i === 3 && linkPend && a.pend ? ' ›' : '') + '</div>';
     return i === 3 && linkPend && a.pend ? '<a class="tile tile-link ' + x[3] + '" href="' + linkPend + '" target="_blank" rel="noopener">' + dentro + '</a>'
-      : '<div class="tile ' + x[3] + '">' + dentro + '</div>';
+      : '<div class="tile ' + x[3] + '"' + (x[4] ? ' data-f="' + x[4] + '" role="button" tabindex="0"' : '') + '>' + dentro + '</div>';
   }).join('');
 }
 
 function tabela() {
-  var q = document.getElementById('busca').value.toLowerCase();
-  var rows = DADOS.rows.slice().sort(function (x, y) { return (y[0] + y[1]).localeCompare(x[0] + x[1]); }).filter(function (r) {
+  var q = document.getElementById('busca').value.toLowerCase(), box = document.getElementById('filtroBox');
+  var conta = {};   // valor que entrou na soma do filtro (pode ser só a sua parte)
+  var base = FILTRO ? FILTRO.itens.map(function (x) { conta[x[0]] = x[1]; return DADOS.rows[x[0]].concat([x[0]]); }) : DADOS.rows.map(function (r, i) { return r.concat([i]); });
+  var rows = base.sort(function (x, y) { return (y[0] + y[1]).localeCompare(x[0] + x[1]); }).filter(function (r) {
     return !q || [r[6], r[7], r[9], r[11]].join(' ').toLowerCase().indexOf(q) >= 0;
   });
-  var html = rows.slice(0, 300).map(function (r) {
+  if (FILTRO) {
+    var soma = FILTRO.itens.reduce(function (s, x) { return s + x[1]; }, 0), bate = Math.abs(soma - FILTRO.total) < 0.01;
+    box.style.display = 'block';
+    box.innerHTML = '🔍 <b class="t">' + esc(FILTRO.titulo) + '</b>: ' + FILTRO.itens.length + ' lançamento(s) somados = <b>' + brl(soma) + '</b> ' +
+      (bate ? '<span class="ok">✓ bate com o número do painel</span>' : '<span class="tag warn">não bate com ' + brl(FILTRO.total) + '</span>') +
+      (FILTRO.regra ? '<div class="muted" style="margin-top:4px">' + esc(FILTRO.regra) + '</div>' : '') +
+      '<div class="muted" style="margin-top:4px">A coluna Valor mostra quanto de cada lançamento entrou na soma.</div>' +
+      '<button type="button" id="limparFiltro">✕ Ver todos os lançamentos</button>';
+  } else { box.style.display = 'none'; box.innerHTML = ''; }
+  var html = rows.slice(0, FILTRO ? 1000 : 300).map(function (r) {
     var tipo = r[2], cls = tipo === 'Entrada' ? 'pos' : '', sinal = tipo === 'Entrada' ? '+' : (tipo === 'Saída' ? '−' : '');
     var tags = '';
     if (r[5] === 'Terceiro') tags += ' <span class="tag">' + (tipo === 'Entrada' ? 'entrada' : 'saída') + ' de terceiro</span>';
     else if (+r[4] > 0) tags += ' <span class="tag">' + brl(+r[4]) + ' de terceiro</span>';
     // de terceiro não precisa de categoria: só fica "pendente" o que também aparece no /pendentes do bot
     if (r[5] === 'A confirmar' || (r[10] === 'Pendente' && r[5] !== 'Terceiro')) tags += ' <span class="tag warn">pendente</span>';
-    if (tipo === 'Interna') tags += ' <span class="tag">interna</span>';
+    if (tipo === 'Interna') tags += ' <span class="tag">interna · não soma</span>';
+    if (r[7] === 'Pagamento de fatura') tags += ' <span class="tag">fatura paga · não soma</span>';
+    if (r[12] === 'Fixo') tags += ' <span class="tag">fixo</span>';
+    var idx = r[r.length - 1], v = FILTRO && conta[idx] !== undefined ? conta[idx] : +r[3];
+    var parte = FILTRO && Math.abs(v - (+r[3] || 0)) > 0.009 ? '<div class="muted" style="font-size:12px">de ' + brl(+r[3]) + '</div>' : '';
     var cat = r[7] ? (EMOJI[r[7]] ? EMOJI[r[7]] + ' ' : '') + esc(r[7]) : '<span class="muted">—</span>';
-    return '<tr><td>' + r[0].slice(8, 10) + '/' + r[0].slice(5, 7) + '</td><td>' + esc(r[6] || r[11]) + tags + '</td><td>' + cat + '</td><td>' + esc(r[9]) + '</td><td class="v ' + cls + '">' + sinal + brl(+r[3]) + '</td></tr>';
+    return '<tr><td>' + r[0].slice(8, 10) + '/' + r[0].slice(5, 7) + '</td><td>' + esc(r[6] || r[11]) + tags + (r[11] && r[11] !== r[6] ? '<div class="muted" style="font-size:12px">' + esc(r[11]) + '</div>' : '') + '</td><td>' + cat + '</td><td>' + esc(r[9]) + '</td><td class="v ' + cls + '">' + sinal + brl(v) + parte + '</td></tr>';
   }).join('');
   document.getElementById('tbody').innerHTML = html || '<tr><td colspan="5" class="muted">Nada encontrado.</td></tr>';
-  document.getElementById('rodape').innerHTML = rows.length + ' lançamento(s)' + (rows.length > 300 ? ' — mostrando 300' : '') + (DADOS.planilha ? ' · <a href="' + DADOS.planilha + '" target="_blank">Abrir planilha</a>' : '');
+  document.getElementById('rodape').innerHTML = rows.length + ' lançamento(s)' + (!FILTRO && rows.length > 300 ? ' — mostrando 300' : '') + (DADOS.planilha ? ' · <a href="' + DADOS.planilha + '" target="_blank">Abrir planilha</a>' : '');
 }
 
 function render() {
+  FONTES = []; FILTRO = null;
   var a = agregar(DADOS.rows);
   document.getElementById('periodoLbl').textContent = rotuloPeriodo() || '\xa0';
   document.getElementById('loading').style.display = 'none';
   document.getElementById('conteudo').style.display = 'block';
   tiles(a); fixos(a); mensal(a.meses);
-  barras('grupos', topN(a.grupos, 6));
-  barras('cats', topN(a.cats, 8), function (c) { return (EMOJI[c] ? EMOJI[c] + ' ' : '') + c; });
-  barras('contas', topN(a.contas, 8));
-  barras('estabs', topN(a.estabs, 8));
+  barras('grupos', topN(a.grupos, 6), null, a.L.g, 'Saídas cuja categoria pertence a este grupo. ' + REGRA_SAIDAS);
+  barras('cats', topN(a.cats, 8), function (c) { return (EMOJI[c] ? EMOJI[c] + ' ' : '') + c; }, a.L.c, 'Saídas com esta categoria. ' + REGRA_SAIDAS);
+  barras('contas', topN(a.contas, 8), null, a.L.k, 'Saídas registradas neste cartão ou conta. ' + REGRA_SAIDAS);
+  barras('estabs', topN(a.estabs, 8), null, a.L.e, 'Saídas neste lugar. ' + REGRA_SAIDAS);
   tabela();
   mercado();
   patrimonio();
