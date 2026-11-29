@@ -482,7 +482,7 @@ function tabela() {
 
 function render() {
   var a = agregar(DADOS.rows);
-  document.getElementById('periodoLbl').textContent = rotuloPeriodo() || ' ';
+  document.getElementById('periodoLbl').textContent = rotuloPeriodo() || '\xa0';
   document.getElementById('loading').style.display = 'none';
   document.getElementById('conteudo').style.display = 'block';
   tiles(a); mensal(a.meses);
