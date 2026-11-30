@@ -331,6 +331,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   <div id="conteudo" style="display:none">
     <div class="hoje-card" id="hojeCard" role="button" tabindex="0" style="display:none"></div>
     <div class="card" id="apagarCard" style="display:none"><div class="card-head"><h2>🧾 Contas a pagar</h2><span class="muted" id="apagarSub"></span></div><div id="apagarLista"></div><div class="mini">Boleto emitido ainda não é gasto: só entra nas saídas quando o pagamento sair da conta.</div></div>
+    <div class="card" id="projCard" style="display:none"><div class="card-head"><h2>🔮 Próximos meses</h2><span class="muted" id="projSub"></span></div><div id="projLista"></div><div class="mini">Projeção = parcelas conhecidas (aba Compromissos) + média dos seus fixos e variáveis dos últimos meses fechados. No Telegram: /projecao.</div></div>
     <div class="tiles" id="tiles"></div>
     <nav class="atalhos" aria-label="Ir para">
       <a href="#fixosCard">📌 Fixos</a><a href="#secMensal">📊 Por mês</a><a href="#secOnde">🧭 Para onde foi</a><a href="#mercadoCard">🛒 Mercado</a><a href="#secLanc">🧾 Lançamentos</a>
@@ -525,6 +526,23 @@ function apagar() {
     return '<div class="linha" style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border,rgba(128,128,128,.2))"><span>' + esc(x[2] || 'Boleto') + ' <span class="muted">· ' + st + '</span></span><b>' + brl(+x[1]) + '</b></div>';
   }).join('');
   document.getElementById('apagarSub').textContent = 'total ' + brl(tot);
+  card.style.display = 'block';
+}
+function projecao() {
+  var card = document.getElementById('projCard'), l = DADOS.projecao || [];
+  if (!l.length) { card.style.display = 'none'; return; }
+  var nomes = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'], temEnt = l[0][5] > 0, mx = 0;
+  l.forEach(function (x) { mx = Math.max(mx, x[4]); });
+  document.getElementById('projLista').innerHTML = l.map(function (x) {
+    var m = nomes[+x[0].slice(5, 7) - 1] + '/' + x[0].slice(2, 4), w = mx ? Math.round(x[4] / mx * 100) : 0;
+    var pc = x[4] ? Math.round(x[1] / x[4] * 100) : 0, pf = x[4] ? Math.round(x[2] / x[4] * 100) : 0;
+    var sd = temEnt ? '<div class="muted" style="font-size:12px">' + (x[6] >= 0 ? 'sobra ' : 'falta ') + brl(Math.abs(x[6])) + '</div>' : '';
+    return '<div style="padding:8px 0;border-bottom:1px solid var(--border,rgba(128,128,128,.2))" data-tip="Parcelas ' + brl(x[1]) + ' · Fixos ' + brl(x[2]) + ' · Variáveis ' + brl(x[3]) + '">' +
+      '<div style="display:flex;justify-content:space-between"><span>' + m + '</span><b>' + brl(x[4]) + '</b></div>' +
+      '<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;width:' + w + '%;margin:4px 0;gap:2px"><span style="width:' + pc + '%;background:var(--series-3,#e08a1e)"></span><span style="width:' + pf + '%;background:var(--series-1,#2c6fbb)"></span><span style="flex:1;background:var(--series-2,#8fb8e8)"></span></div>' +
+      '<div class="muted" style="font-size:12px">parcelas ' + brl(x[1]) + ' · fixos ' + brl(x[2]) + ' · variáveis ' + brl(x[3]) + '</div>' + sd + '</div>';
+  }).join('');
+  document.getElementById('projSub').textContent = 'média ' + brl(l.reduce(function (t, x) { return t + x[4]; }, 0) / l.length) + '/mês';
   card.style.display = 'block';
 }
 function fixos(a) {
@@ -782,7 +800,7 @@ function render() {
   document.getElementById('periodoLbl').textContent = rotuloPeriodo() || '\xa0';
   document.getElementById('loading').style.display = 'none';
   document.getElementById('conteudo').style.display = 'block';
-  hoje(a); apagar(); tiles(a); fixos(a); mensal(a.meses);
+  hoje(a); apagar(); projecao(); tiles(a); fixos(a); mensal(a.meses);
   barras('grupos', topN(a.grupos, 6), null, a.L.g, 'Saídas cuja categoria pertence a este grupo. ' + REGRA_SAIDAS);
   barras('cats', topN(a.cats, 8), function (c) { return (EMOJI[c] ? EMOJI[c] + ' ' : '') + c; }, a.L.c, 'Saídas com esta categoria. ' + REGRA_SAIDAS);
   barras('contas', topN(a.contas, 8), null, a.L.k, 'Saídas registradas neste cartão ou conta. ' + REGRA_SAIDAS);
