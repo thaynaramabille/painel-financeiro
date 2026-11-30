@@ -135,6 +135,10 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
   .grid2 { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 12px; }
   .grid2 .card { margin-bottom: 0; }
+  .hbar.extra { display: none; }
+  .abre-tudo .hbar.extra { display: grid; }
+  .ver-mais { display: block; width: 100%; margin-top: 8px; padding: 10px 0; background: none; border: 0; border-top: 1px solid var(--border); font: inherit; font-size: 14px; color: var(--link); cursor: pointer; text-align: center; }
+  .ver-mais:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; border-radius: 8px; }
   .nota { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
   .proj-leg { margin: 2px 0 6px; }
   .proj-var { background: var(--text-tertiary); opacity: .45; }
@@ -377,7 +381,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
     </div>
     <div class="card" id="projCard" style="display:none"><div class="card-head"><h2>🔮 Próximos meses</h2><span class="muted" id="projSub"></span></div>
       <div class="legend proj-leg"><span><span class="sw" style="background:var(--series-2)"></span>Parcelas</span><span><span class="sw" style="background:var(--series-1)"></span>Fixos</span><span><span class="sw proj-var"></span>Variáveis (média)</span></div>
-      <div id="projLista"></div><p class="nota">Toque em um mês para ver tudo que entra na conta. Parcelas vêm da aba Compromissos; fixos e variáveis, da média dos últimos meses fechados. No Telegram: /projecao.</p></div>
+      <p class="nota" id="projAviso" hidden></p><div id="projLista"></div><p class="nota">Toque em um mês para ver tudo que entra na conta. Parcelas vêm da aba Compromissos; fixos e variáveis, da média dos últimos meses fechados. No Telegram: /projecao.</p></div>
     <div class="secao" id="secOnde">Para onde foi o dinheiro</div>
     <div class="grid2">
       <div class="card"><div class="card-head"><h2>Por grupo</h2></div><div id="grupos"></div></div>
@@ -553,6 +557,9 @@ function projecao() {
   var card = document.getElementById('projCard'), P = DADOS.projecao || [];
   var l = Array.isArray(P) ? P : (P.m || []), fx = Array.isArray(P) ? [] : (P.fx || []), vr = Array.isArray(P) ? [] : (P.vr || []), nB = Array.isArray(P) ? 0 : (P.n || 0);
   if (!l.length) { card.style.display = 'none'; return; }
+  var av = document.getElementById('projAviso');
+  av.hidden = !!nB || Array.isArray(P);
+  av.textContent = 'Ainda não há um mês fechado com dados suficientes' + (P.ign ? ' (ignorei ' + P.ign + ' mês(es) com poucos lançamentos)' : '') + ': mostro só as parcelas cadastradas. Fixos e variáveis entram quando houver um mês completo.';
   var nomes = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'], temEnt = l[0][5] > 0, mx = 0;
   l.forEach(function (x) { mx = Math.max(mx, x[4]); });
   function linhas(arr, vazio) { return arr.length ? arr.map(function (a) { return '<div class="lin"><span>' + esc(a[0]) + '</span><span>' + brl(a[1]) + '</span></div>'; }).join('') : '<div class="lin muted">' + vazio + '</div>'; }
@@ -592,7 +599,7 @@ function fixos(a) {
     '<div style="text-align:right" data-f="' + fonteReg('Gastos variáveis', a.L.vari, a.variavel, 'Todas as suas saídas que não batem com nenhuma regra de gasto fixo.') + '" role="button" tabindex="0"><span class="muted">🎲 Variáveis ›</span><b>' + brl(a.variavel) + '</b><span class="muted">' + (100 - pf) + '% dos gastos</span></div></div>' +
     '<div class="split" role="img" aria-label="Fixos ' + pf + '%, variáveis ' + (100 - pf) + '%" data-tip="Fixos ' + brl(a.fixo) + ' · Variáveis ' + brl(a.variavel) + '">' +
     '<span class="fx" style="width:' + pf + '%"></span><span class="vr" style="width:' + (100 - pf) + '%"></span></div>';
-  barras('fixosItens', topN(a.itens, 12), null, a.L.it, 'Gastos que caíram nesta regra de gasto fixo.');
+  barras('fixosItens', topN(a.itens, 60), null, a.L.it, 'Gastos que caíram nesta regra de gasto fixo.', 6);
   var nAss = Object.keys(a.assinL);
   document.getElementById('fixosMini').innerHTML =
     '<div data-f="' + fonteReg('Assinaturas', a.L.assin, a.assin, 'Categoria Assinaturas (ou nome de serviço de assinatura, como Netflix ou Spotify).') + '" role="button" tabindex="0"><span class="muted">🔁 Assinaturas</span><b>' + brl(a.assin) + '</b><span class="muted">' + (nAss.length ? esc(nAss.slice(0, 3).join(', ')) + (nAss.length > 3 ? '…' : '') : 'nenhuma no período') + '</span></div>' +
@@ -699,19 +706,35 @@ var REGRA_SAIDAS = 'Entram: todas as suas saídas (compras, Pix, contas, tarifas
 
 function topN(obj, n) { return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, n); }
 
-function barras(id, pares, rotulo, fonte, regra) {
+var ABERTOS = {};
+function barras(id, pares, rotulo, fonte, regra, limite) {
   var el = document.getElementById(id);
   if (!pares.length) { el.innerHTML = '<div class="muted">Sem gastos no período.</div>'; return; }
-  var max = pares[0][1] || 1, tot = pares.reduce(function (s, p) { return s + p[1]; }, 0);
-  el.innerHTML = pares.map(function (p, j) {
+  var max = pares[0][1] || 1, tot = pares.reduce(function (s, p) { return s + p[1]; }, 0), lim = limite || 6;
+  var html = pares.map(function (p, j) {
     var nome = rotulo ? rotulo(p[0]) : p[0], pct = Math.round(p[1] / tot * 100);
     var f = fonte && fonte[p[0]] ? fonteReg(nome, fonte[p[0]], p[1], regra) : '';
-    return '<div class="hbar"' + (f ? ' data-f="' + f + '" role="button" tabindex="0"' : '') + ' data-tip="' + esc(nome) + ': ' + brl(p[1]) + ' (' + pct + '%)">' +
+    return '<div class="hbar' + (j >= lim ? ' extra' : '') + '"' + (f ? ' data-f="' + f + '" role="button" tabindex="0"' : '') + ' data-tip="' + esc(nome) + ': ' + brl(p[1]) + ' (' + pct + '%)">' +
       '<span class="name" title="' + esc(nome) + '">' + esc(nome) + '</span>' +
       '<span class="num">' + brl(p[1]) + '<span class="pct">' + pct + '%</span></span>' +
       '<span class="track"><span class="fill" style="display:block;width:' + Math.max(1, p[1] / max * 100) + '%"></span></span></div>';
   }).join('');
+  if (pares.length > lim) html += '<button type="button" class="ver-mais" data-vm="' + id + '" aria-expanded="false">Mostrar mais ' + (pares.length - lim) + '</button>';
+  el.innerHTML = html;
+  el.classList.toggle('abre-tudo', !!ABERTOS[id]);
+  var b = el.querySelector('.ver-mais');
+  if (b && ABERTOS[id]) { b.textContent = 'Mostrar menos'; b.setAttribute('aria-expanded', 'true'); }
 }
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('[data-vm]') : null; if (!b) return;
+  var id = b.getAttribute('data-vm'), el = document.getElementById(id);
+  if (id === 'lanc') { ABERTOS.lanc = !ABERTOS.lanc; tabela(); return; }
+  if (id === 'prod') { ABERTOS.prod = !ABERTOS.prod; listaProdutos(); return; }
+  ABERTOS[id] = !ABERTOS[id];
+  el.classList.toggle('abre-tudo', ABERTOS[id]);
+  b.textContent = ABERTOS[id] ? 'Mostrar menos' : 'Mostrar mais ' + el.querySelectorAll('.hbar.extra').length;
+  b.setAttribute('aria-expanded', ABERTOS[id] ? 'true' : 'false');
+});
 
 function mensal(meses) {
   var ks = Object.keys(meses).sort(), el = document.getElementById('mensal');
@@ -810,7 +833,8 @@ function tabela() {
       '<div class="muted" style="margin-top:4px">A coluna Valor mostra quanto de cada lançamento entrou na soma.</div>' +
       '<button type="button" id="limparFiltro">✕ Ver todos os lançamentos</button>';
   } else { box.style.display = 'none'; box.innerHTML = ''; }
-  var html = rows.slice(0, FILTRO ? 1000 : 300).map(function (r) {
+  var LIM_L = (FILTRO || q || ABERTOS.lanc) ? (FILTRO ? 1000 : 300) : 20;
+  var html = rows.slice(0, LIM_L).map(function (r) {
     var tipo = r[2], cls = tipo === 'Entrada' ? 'pos' : '', sinal = tipo === 'Entrada' ? '+' : (tipo === 'Saída' ? '−' : '');
     var tags = '';
     if (r[5] === 'Terceiro') tags += ' <span class="tag">' + (tipo === 'Entrada' ? 'entrada' : 'saída') + ' de terceiro</span>';
@@ -826,7 +850,8 @@ function tabela() {
     return '<tr data-e="' + idx + '" title="Toque para corrigir"><td>' + r[0].slice(8, 10) + '/' + r[0].slice(5, 7) + '</td><td>' + esc(r[6] || r[11]) + tags + ' <span class="lapis">✏️</span>' + (r[11] && r[11] !== r[6] ? '<div class="muted" style="font-size:12px">' + esc(r[11]) + '</div>' : '') + '</td><td>' + cat + '</td><td>' + esc(r[9]) + '</td><td class="v ' + cls + '">' + sinal + brl(v) + parte + '</td></tr>';
   }).join('');
   document.getElementById('tbody').innerHTML = html || '<tr><td colspan="5" class="muted">Nada encontrado.</td></tr>';
-  document.getElementById('rodape').innerHTML = rows.length + ' lançamento(s)' + (!FILTRO && rows.length > 300 ? ' — mostrando 300' : '') + (DADOS.planilha ? ' · <a href="' + DADOS.planilha + '" target="_blank">Abrir planilha</a>' : '');
+  document.getElementById('rodape').innerHTML = rows.length + ' lançamento(s)' + (rows.length > LIM_L ? ' — mostrando ' + LIM_L : '') + (DADOS.planilha ? ' · <a href="' + DADOS.planilha + '" target="_blank">Abrir planilha</a>' : '') +
+    (!FILTRO && !q && rows.length > 20 ? '<button type="button" class="ver-mais" data-vm="lanc" aria-expanded="' + (!!ABERTOS.lanc) + '">' + (ABERTOS.lanc ? 'Mostrar só os 20 mais recentes' : 'Mostrar os ' + Math.min(rows.length, 300) + ' lançamentos') + '</button>' : '');
 }
 
 function render() {
@@ -837,10 +862,10 @@ function render() {
   document.getElementById('loading').style.display = 'none';
   document.getElementById('conteudo').style.display = 'block';
   hoje(a); apagar(); projecao(); tiles(a); fixos(a); mensal(a.meses);
-  barras('grupos', topN(a.grupos, 6), null, a.L.g, 'Saídas cuja categoria pertence a este grupo. ' + REGRA_SAIDAS);
-  barras('cats', topN(a.cats, 8), function (c) { return (EMOJI[c] ? EMOJI[c] + ' ' : '') + c; }, a.L.c, 'Saídas com esta categoria. ' + REGRA_SAIDAS);
-  barras('contas', topN(a.contas, 8), null, a.L.k, 'Saídas registradas neste cartão ou conta. ' + REGRA_SAIDAS);
-  barras('estabs', topN(a.estabs, 8), null, a.L.e, 'Saídas neste lugar. ' + REGRA_SAIDAS);
+  barras('grupos', topN(a.grupos, 20), null, a.L.g, 'Saídas cuja categoria pertence a este grupo. ' + REGRA_SAIDAS, 6);
+  barras('cats', topN(a.cats, 60), function (c) { return (EMOJI[c] ? EMOJI[c] + ' ' : '') + c; }, a.L.c, 'Saídas com esta categoria. ' + REGRA_SAIDAS, 8);
+  barras('contas', topN(a.contas, 30), null, a.L.k, 'Saídas registradas neste cartão ou conta. ' + REGRA_SAIDAS, 5);
+  barras('estabs', topN(a.estabs, 40), null, a.L.e, 'Saídas neste lugar. ' + REGRA_SAIDAS, 8);
   tabela();
   mercado();
   patrimonio();
@@ -879,7 +904,7 @@ function patrimonio() {
   p.forEach(function (x) { total += +x[3]; inst[x[0]] = (inst[x[0]] || 0) + (+x[3]); if (x[6] > data) data = x[6]; });
   document.getElementById('patTotal').textContent = brl(total);
   document.getElementById('patData').textContent = data ? 'saldos de até ' + dm(data) : '';
-  barras('patInst', topN(inst, 10));
+  barras('patInst', topN(inst, 20), null, null, null, 6);
   var metas = p.filter(function (x) { return +x[5] > 0; });
   document.getElementById('patMetas').innerHTML = metas.map(function (x) {
     var pct = Math.min(100, Math.round(x[3] / x[5] * 100));
@@ -933,12 +958,14 @@ function mercado() {
 function listaProdutos() {
   var q = norm(document.getElementById('buscaProd').value);
   var ps = PROD.filter(function (p) { return !q || norm(p.nome + ' ' + p.hist.map(function (r) { return r[8]; }).join(' ')).indexOf(q) >= 0; });
-  document.getElementById('prodBody').innerHTML = ps.slice(0, 40).map(function (p, i) {
+  var limP = (q || ABERTOS.prod) ? 40 : 10;
+  document.getElementById('prodBody').innerHTML = ps.slice(0, limP).map(function (p, i) {
     var v = p.var === null ? '<span class="muted">—</span>' : '<span class="' + (p.var > 0.02 ? 'neg' : (p.var < -0.02 ? 'pos' : '')) + '">' + (p.var > 0 ? '▲ +' : (p.var < 0 ? '▼ ' : '')) + Math.round(p.var * 100) + '%</span>';
     var best = p.mercados.length > 1 ? esc(p.mercados[0][1]) + ' <span class="muted">' + brl(p.mercados[0][4]) + '</span>' : '<span class="muted">só 1 mercado</span>';
     return '<tr class="prod" tabindex="0" role="button" data-i="' + PROD.indexOf(p) + '" aria-selected="' + (p.nome === PROD_SEL) + '"><td>' + esc(p.nome) +
       ' <span class="muted">· ' + p.hist.length + 'x</span></td><td class="v">' + brl(p.ult[4]) + unid(p.un) + '</td><td class="v">' + v + '</td><td>' + best + '</td></tr>';
   }).join('') || '<tr><td colspan="4" class="muted">Nenhum produto encontrado.</td></tr>';
+  if (!q && ps.length > 10) document.getElementById('prodBody').insertAdjacentHTML('beforeend', '<tr><td colspan="4"><button type="button" class="ver-mais" data-vm="prod" aria-expanded="' + (!!ABERTOS.prod) + '">' + (ABERTOS.prod ? 'Mostrar menos' : 'Mostrar mais ' + (Math.min(ps.length, 40) - 10)) + '</button></td></tr>');
 }
 
 function fecharDetalhe() { PROD_SEL = null; document.getElementById('prodDetalhe').style.display = 'none'; listaProdutos(); }
