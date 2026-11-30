@@ -135,6 +135,25 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
   .grid2 { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 12px; }
   .grid2 .card { margin-bottom: 0; }
+  .nota { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+  .proj-leg { margin: 2px 0 6px; }
+  .proj-var { background: var(--text-tertiary); opacity: .45; }
+  .proj-mes { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border); padding: 12px 0 10px; font: inherit; color: inherit; cursor: pointer; }
+  .proj-mes:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; border-radius: 8px; }
+  .proj-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .proj-topo b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .proj-barra { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin: 8px 0 6px; background: transparent; }
+  .proj-barra span { display: block; min-width: 2px; }
+  .proj-saldo { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .proj-saldo.ok { color: var(--good); } .proj-saldo.neg { color: var(--critical); }
+  .proj-seta { display: inline-block; transition: transform .15s; color: var(--text-tertiary); margin-right: 6px; }
+  .proj-mes[aria-expanded="true"] .proj-seta { transform: rotate(90deg); }
+  .proj-det { padding: 4px 0 14px 18px; border-bottom: 1px solid var(--border); }
+  .proj-det[hidden] { display: none; }
+  .proj-det h3 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+  .proj-det .lin { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .proj-det .lin.tot { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 6px; font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .proj-seta { transition: none; } }
   .secao { font-size: 13px; color: var(--text-secondary); font-weight: 600; margin: 26px 4px 10px; }
 
   /* análise */
@@ -330,11 +349,10 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   <div id="loading">Carregando seus lançamentos…</div>
   <div id="conteudo" style="display:none">
     <div class="hoje-card" id="hojeCard" role="button" tabindex="0" style="display:none"></div>
-    <div class="card" id="apagarCard" style="display:none"><div class="card-head"><h2>🧾 Contas a pagar</h2><span class="muted" id="apagarSub"></span></div><div id="apagarLista"></div><div class="mini">Boleto emitido ainda não é gasto: só entra nas saídas quando o pagamento sair da conta.</div></div>
-    <div class="card" id="projCard" style="display:none"><div class="card-head"><h2>🔮 Próximos meses</h2><span class="muted" id="projSub"></span></div><div id="projLista"></div><div class="mini">Projeção = parcelas conhecidas (aba Compromissos) + média dos seus fixos e variáveis dos últimos meses fechados. No Telegram: /projecao.</div></div>
+    <div class="card" id="apagarCard" style="display:none"><div class="card-head"><h2>🧾 Contas a pagar</h2><span class="muted" id="apagarSub"></span></div><div id="apagarLista"></div><p class="nota">Boleto emitido ainda não é gasto: só entra nas saídas quando o pagamento sair da conta.</p></div>
     <div class="tiles" id="tiles"></div>
     <nav class="atalhos" aria-label="Ir para">
-      <a href="#fixosCard">📌 Fixos</a><a href="#secMensal">📊 Por mês</a><a href="#secOnde">🧭 Para onde foi</a><a href="#mercadoCard">🛒 Mercado</a><a href="#secLanc">🧾 Lançamentos</a>
+      <a href="#fixosCard">📌 Fixos</a><a href="#secMensal">📊 Por mês</a><a href="#projCard">🔮 Próximos meses</a><a href="#secOnde">🧭 Para onde foi</a><a href="#mercadoCard">🛒 Mercado</a><a href="#secLanc">🧾 Lançamentos</a>
     </nav>
     <div class="hint-itens" id="dica">🔍 <span>Toque em qualquer número ou barra para ver os lançamentos somados — e em um lançamento para corrigir.</span><button type="button" id="fecharDica" aria-label="Fechar dica">×</button></div>
     <div class="card analise-card" id="analiseCard" style="display:none"><div class="card-head"><h2>🔎 Análise dos seus dados</h2></div><div id="analise"></div></div>
@@ -357,6 +375,9 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
       <div id="patInst"></div>
       <div id="patMetas"></div>
     </div>
+    <div class="card" id="projCard" style="display:none"><div class="card-head"><h2>🔮 Próximos meses</h2><span class="muted" id="projSub"></span></div>
+      <div class="legend proj-leg"><span><span class="sw" style="background:var(--series-2)"></span>Parcelas</span><span><span class="sw" style="background:var(--series-1)"></span>Fixos</span><span><span class="sw proj-var"></span>Variáveis (média)</span></div>
+      <div id="projLista"></div><p class="nota">Toque em um mês para ver tudo que entra na conta. Parcelas vêm da aba Compromissos; fixos e variáveis, da média dos últimos meses fechados. No Telegram: /projecao.</p></div>
     <div class="secao" id="secOnde">Para onde foi o dinheiro</div>
     <div class="grid2">
       <div class="card"><div class="card-head"><h2>Por grupo</h2></div><div id="grupos"></div></div>
@@ -529,22 +550,37 @@ function apagar() {
   card.style.display = 'block';
 }
 function projecao() {
-  var card = document.getElementById('projCard'), l = DADOS.projecao || [];
+  var card = document.getElementById('projCard'), P = DADOS.projecao || [];
+  var l = Array.isArray(P) ? P : (P.m || []), fx = Array.isArray(P) ? [] : (P.fx || []), vr = Array.isArray(P) ? [] : (P.vr || []), nB = Array.isArray(P) ? 0 : (P.n || 0);
   if (!l.length) { card.style.display = 'none'; return; }
   var nomes = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'], temEnt = l[0][5] > 0, mx = 0;
   l.forEach(function (x) { mx = Math.max(mx, x[4]); });
-  document.getElementById('projLista').innerHTML = l.map(function (x) {
+  function linhas(arr, vazio) { return arr.length ? arr.map(function (a) { return '<div class="lin"><span>' + esc(a[0]) + '</span><span>' + brl(a[1]) + '</span></div>'; }).join('') : '<div class="lin muted">' + vazio + '</div>'; }
+  document.getElementById('projLista').innerHTML = l.map(function (x, i) {
     var m = nomes[+x[0].slice(5, 7) - 1] + '/' + x[0].slice(2, 4), w = mx ? Math.round(x[4] / mx * 100) : 0;
-    var pc = x[4] ? Math.round(x[1] / x[4] * 100) : 0, pf = x[4] ? Math.round(x[2] / x[4] * 100) : 0;
-    var sd = temEnt ? '<div class="muted" style="font-size:12px">' + (x[6] >= 0 ? 'sobra ' : 'falta ') + brl(Math.abs(x[6])) + '</div>' : '';
-    return '<div style="padding:8px 0;border-bottom:1px solid var(--border,rgba(128,128,128,.2))" data-tip="Parcelas ' + brl(x[1]) + ' · Fixos ' + brl(x[2]) + ' · Variáveis ' + brl(x[3]) + '">' +
-      '<div style="display:flex;justify-content:space-between"><span>' + m + '</span><b>' + brl(x[4]) + '</b></div>' +
-      '<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;width:' + w + '%;margin:4px 0;gap:2px"><span style="width:' + pc + '%;background:var(--series-3,#e08a1e)"></span><span style="width:' + pf + '%;background:var(--series-1,#2c6fbb)"></span><span style="flex:1;background:var(--series-2,#8fb8e8)"></span></div>' +
-      '<div class="muted" style="font-size:12px">parcelas ' + brl(x[1]) + ' · fixos ' + brl(x[2]) + ' · variáveis ' + brl(x[3]) + '</div>' + sd + '</div>';
+    var pc = x[4] ? x[1] / x[4] * 100 : 0, pf = x[4] ? x[2] / x[4] * 100 : 0, pv = Math.max(0, 100 - pc - pf);
+    var sd = temEnt ? '<div class="proj-saldo ' + (x[6] >= 0 ? 'ok' : 'neg') + '">' + (x[6] >= 0 ? 'sobra ' : 'falta ') + brl(Math.abs(x[6])) + ' da entrada média</div>' : '';
+    var parc = x[7] || [];
+    var vtop = vr.slice(0, 6), vresto = vr.slice(6).reduce(function (t, a) { return t + a[1]; }, 0);
+    if (vresto > 0) vtop = vtop.concat([['Outras categorias', vresto]]);
+    var det = '<h3>Parcelas e compromissos</h3>' + linhas(parc, 'nenhuma parcela neste mês') + '<div class="lin tot"><span>Total de parcelas</span><span>' + brl(x[1]) + '</span></div>' +
+      '<h3>Gastos fixos · média mensal' + (nB ? ' dos últimos ' + nB + ' meses' : '') + '</h3>' + linhas(fx, 'sem histórico de fixos ainda') + '<div class="lin tot"><span>Total de fixos</span><span>' + brl(x[2]) + '</span></div>' +
+      '<h3>Gastos variáveis · média mensal</h3>' + linhas(vtop, 'sem histórico de variáveis ainda') + '<div class="lin tot"><span>Total de variáveis</span><span>' + brl(x[3]) + '</span></div>' +
+      '<div class="lin tot" style="margin-top:12px"><span>Gasto previsto no mês</span><span>' + brl(x[4]) + '</span></div>' +
+      (temEnt ? '<div class="lin"><span>Entrada média (só a sua parte)</span><span>' + brl(x[5]) + '</span></div><div class="lin tot"><span>' + (x[6] >= 0 ? 'Sobra prevista' : 'Falta prevista') + '</span><span>' + brl(Math.abs(x[6])) + '</span></div>' : '');
+    return '<button type="button" class="proj-mes" aria-expanded="false" aria-controls="projDet' + i + '" data-pm="' + i + '" data-tip="Parcelas ' + brl(x[1]) + ' · Fixos ' + brl(x[2]) + ' · Variáveis ' + brl(x[3]) + '">' +
+      '<div class="proj-topo"><span><span class="proj-seta" aria-hidden="true">›</span>' + m + '</span><b>' + brl(x[4]) + '</b></div>' +
+      '<div class="proj-barra" style="width:' + w + '%" aria-hidden="true"><span style="width:' + pc + '%;background:var(--series-2)"></span><span style="width:' + pf + '%;background:var(--series-1)"></span><span style="width:' + pv + '%;background:var(--text-tertiary);opacity:.45"></span></div>' + sd + '</button>' +
+      '<div class="proj-det" id="projDet' + i + '" hidden>' + det + '</div>';
   }).join('');
   document.getElementById('projSub').textContent = 'média ' + brl(l.reduce(function (t, x) { return t + x[4]; }, 0) / l.length) + '/mês';
   card.style.display = 'block';
 }
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('.proj-mes') : null; if (!b) return;
+  var d = document.getElementById('projDet' + b.getAttribute('data-pm')), ab = b.getAttribute('aria-expanded') === 'true';
+  b.setAttribute('aria-expanded', ab ? 'false' : 'true'); if (d) d.hidden = ab;
+});
 function fixos(a) {
   var card = document.getElementById('fixosCard'), tot = a.fixo + a.variavel;
   if (!a.temNat || tot <= 0) { card.style.display = 'none'; return; }
