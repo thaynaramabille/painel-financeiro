@@ -380,8 +380,8 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
       <div id="patMetas"></div>
     </div>
     <div class="card" id="projCard" style="display:none"><div class="card-head"><h2>🔮 Próximos meses</h2><span class="muted" id="projSub"></span></div>
-      <div class="legend proj-leg"><span><span class="sw" style="background:var(--series-2)"></span>Parcelas</span><span><span class="sw" style="background:var(--series-1)"></span>Fixos</span><span><span class="sw proj-var"></span>Variáveis (média)</span></div>
-      <p class="nota" id="projAviso" hidden></p><div id="projLista"></div><p class="nota">Toque em um mês para ver tudo que entra na conta. Parcelas vêm da aba Compromissos; fixos e variáveis, da média dos últimos meses fechados. No Telegram: /projecao.</p></div>
+      <div class="legend proj-leg"><span><span class="sw" style="background:var(--series-2)"></span>Parcelas e boletos</span><span><span class="sw" style="background:var(--series-1)"></span>Gastos fixos</span></div>
+      <p class="nota" id="projAviso" hidden></p><div id="projLista"></div><p class="nota">Toque em um mês para ver tudo que entra na conta. Conta só parcelas, boletos emitidos que vencem no mês e gastos fixos (média dos últimos meses fechados); gastos variáveis ficam de fora. No Telegram: /projecao.</p></div>
     <div class="secao" id="secOnde">Para onde foi o dinheiro</div>
     <div class="grid2">
       <div class="card"><div class="card-head"><h2>Por grupo</h2></div><div id="grupos"></div></div>
@@ -559,7 +559,7 @@ function projecao() {
   if (!l.length) { card.style.display = 'none'; return; }
   var av = document.getElementById('projAviso');
   av.hidden = !!nB || Array.isArray(P);
-  av.textContent = 'Ainda não há um mês fechado com dados suficientes' + (P.ign ? ' (ignorei ' + P.ign + ' mês(es) com poucos lançamentos)' : '') + ': mostro só as parcelas cadastradas. Fixos e variáveis entram quando houver um mês completo.';
+  av.textContent = 'Ainda não há mês fechado para calcular os gastos fixos: mostro só parcelas e boletos.';
   var nomes = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'], temEnt = l[0][5] > 0, mx = 0;
   l.forEach(function (x) { mx = Math.max(mx, x[4]); });
   function linhas(arr, vazio) { return arr.length ? arr.map(function (a) { return '<div class="lin"><span>' + esc(a[0]) + '</span><span>' + brl(a[1]) + '</span></div>'; }).join('') : '<div class="lin muted">' + vazio + '</div>'; }
@@ -568,14 +568,12 @@ function projecao() {
     var pc = x[4] ? x[1] / x[4] * 100 : 0, pf = x[4] ? x[2] / x[4] * 100 : 0, pv = Math.max(0, 100 - pc - pf);
     var sd = temEnt ? '<div class="proj-saldo ' + (x[6] >= 0 ? 'ok' : 'neg') + '">' + (x[6] >= 0 ? 'sobra ' : 'falta ') + brl(Math.abs(x[6])) + ' da entrada média</div>' : '';
     var parc = x[7] || [];
-    var vtop = vr.slice(0, 6), vresto = vr.slice(6).reduce(function (t, a) { return t + a[1]; }, 0);
-    if (vresto > 0) vtop = vtop.concat([['Outras categorias', vresto]]);
-    var det = '<h3>Parcelas e compromissos</h3>' + linhas(parc, 'nenhuma parcela neste mês') + '<div class="lin tot"><span>Total de parcelas</span><span>' + brl(x[1]) + '</span></div>' +
-      '<h3>Gastos fixos · média mensal' + (nB ? ' dos últimos ' + nB + ' meses' : '') + '</h3>' + linhas(fx, 'sem histórico de fixos ainda') + '<div class="lin tot"><span>Total de fixos</span><span>' + brl(x[2]) + '</span></div>' +
-      '<h3>Gastos variáveis · média mensal</h3>' + linhas(vtop, 'sem histórico de variáveis ainda') + '<div class="lin tot"><span>Total de variáveis</span><span>' + brl(x[3]) + '</span></div>' +
+    var fxm = x[8] || fx;
+    var det = '<h3>Parcelas e boletos do mês</h3>' + linhas(parc, 'nenhuma parcela ou boleto neste mês') + '<div class="lin tot"><span>Total de parcelas e boletos</span><span>' + brl(x[1]) + '</span></div>' +
+      '<h3>Gastos fixos · o que você já paga todo mês' + (nB ? ' (média dos últimos ' + nB + ' meses)' : '') + '</h3>' + linhas(fxm, 'sem histórico de fixos ainda') + '<div class="lin tot"><span>Total de fixos</span><span>' + brl(x[2]) + '</span></div>' +
       '<div class="lin tot" style="margin-top:12px"><span>Gasto previsto no mês</span><span>' + brl(x[4]) + '</span></div>' +
       (temEnt ? '<div class="lin"><span>Entrada média (só a sua parte)</span><span>' + brl(x[5]) + '</span></div><div class="lin tot"><span>' + (x[6] >= 0 ? 'Sobra prevista' : 'Falta prevista') + '</span><span>' + brl(Math.abs(x[6])) + '</span></div>' : '');
-    return '<button type="button" class="proj-mes" aria-expanded="false" aria-controls="projDet' + i + '" data-pm="' + i + '" data-tip="Parcelas ' + brl(x[1]) + ' · Fixos ' + brl(x[2]) + ' · Variáveis ' + brl(x[3]) + '">' +
+    return '<button type="button" class="proj-mes" aria-expanded="false" aria-controls="projDet' + i + '" data-pm="' + i + '" data-tip="Parcelas e boletos ' + brl(x[1]) + ' · Fixos ' + brl(x[2]) + '">' +
       '<div class="proj-topo"><span><span class="proj-seta" aria-hidden="true">›</span>' + m + '</span><b>' + brl(x[4]) + '</b></div>' +
       '<div class="proj-barra" style="width:' + w + '%" aria-hidden="true"><span style="width:' + pc + '%;background:var(--series-2)"></span><span style="width:' + pf + '%;background:var(--series-1)"></span><span style="width:' + pv + '%;background:var(--text-tertiary);opacity:.45"></span></div>' + sd + '</button>' +
       '<div class="proj-det" id="projDet' + i + '" hidden>' + det + '</div>';
