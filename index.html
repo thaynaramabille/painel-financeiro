@@ -330,6 +330,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   <div id="loading">Carregando seus lançamentos…</div>
   <div id="conteudo" style="display:none">
     <div class="hoje-card" id="hojeCard" role="button" tabindex="0" style="display:none"></div>
+    <div class="card" id="apagarCard" style="display:none"><div class="card-head"><h2>🧾 Contas a pagar</h2><span class="muted" id="apagarSub"></span></div><div id="apagarLista"></div><div class="mini">Boleto emitido ainda não é gasto: só entra nas saídas quando o pagamento sair da conta.</div></div>
     <div class="tiles" id="tiles"></div>
     <nav class="atalhos" aria-label="Ir para">
       <a href="#fixosCard">📌 Fixos</a><a href="#secMensal">📊 Por mês</a><a href="#secOnde">🧭 Para onde foi</a><a href="#mercadoCard">🛒 Mercado</a><a href="#secLanc">🧾 Lançamentos</a>
@@ -511,6 +512,21 @@ function agregar(rows) {
   return a;
 }
 
+function apagar() {
+  var card = document.getElementById('apagarCard'), l = (DADOS.aPagar || []).slice();
+  if (!l.length) { card.style.display = 'none'; return; }
+  l.sort(function (x, y) { return (x[3] || '9999') < (y[3] || '9999') ? -1 : 1; });
+  var hoje = iso(new Date()), tot = 0;
+  document.getElementById('apagarLista').innerHTML = l.map(function (x) {
+    tot += +x[1];
+    var st = '<span class="muted">sem vencimento</span>';
+    if (x[3]) { var dias = Math.round((new Date(x[3] + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 86400000), dd = x[3].slice(8, 10) + '/' + x[3].slice(5, 7);
+      st = dias < 0 ? '<b style="color:var(--bad,#d93a3a)">venceu ' + dd + '</b>' : (dias === 0 ? '<b>vence hoje</b>' : (dias === 1 ? '<b>vence amanhã</b>' : 'vence ' + dd)); }
+    return '<div class="linha" style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border,rgba(128,128,128,.2))"><span>' + esc(x[2] || 'Boleto') + ' <span class="muted">· ' + st + '</span></span><b>' + brl(+x[1]) + '</b></div>';
+  }).join('');
+  document.getElementById('apagarSub').textContent = 'total ' + brl(tot);
+  card.style.display = 'block';
+}
 function fixos(a) {
   var card = document.getElementById('fixosCard'), tot = a.fixo + a.variavel;
   if (!a.temNat || tot <= 0) { card.style.display = 'none'; return; }
@@ -766,7 +782,7 @@ function render() {
   document.getElementById('periodoLbl').textContent = rotuloPeriodo() || '\xa0';
   document.getElementById('loading').style.display = 'none';
   document.getElementById('conteudo').style.display = 'block';
-  hoje(a); tiles(a); fixos(a); mensal(a.meses);
+  hoje(a); apagar(); tiles(a); fixos(a); mensal(a.meses);
   barras('grupos', topN(a.grupos, 6), null, a.L.g, 'Saídas cuja categoria pertence a este grupo. ' + REGRA_SAIDAS);
   barras('cats', topN(a.cats, 8), function (c) { return (EMOJI[c] ? EMOJI[c] + ' ' : '') + c; }, a.L.c, 'Saídas com esta categoria. ' + REGRA_SAIDAS);
   barras('contas', topN(a.contas, 8), null, a.L.k, 'Saídas registradas neste cartão ou conta. ' + REGRA_SAIDAS);
