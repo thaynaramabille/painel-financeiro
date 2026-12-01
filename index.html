@@ -27,9 +27,9 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
     --text-primary: #111116; --text-secondary: #5c5c66; --text-tertiary: #6e6e78;
     --grid: #e8e8ee; --axis: #c4c4cc;
     --accent-soft: rgba(37, 125, 224, .08);
-    --series-1: #257de0; --series-2: #f47230;
+    --series-1: #1F7A47; --series-2: #C2410C;
     --meter-track: #cce3fd;
-    --good: #006c10; --critical: #c8282a; --warning: #8a5d00;
+    --good: #1F7A47; --critical: #B42318; --warning: #A16207;
     --warning-bg: #fff4d6; --link: #1b64be;
     --shadow: 0 1px 2px rgba(16, 16, 24, .04), 0 4px 14px rgba(16, 16, 24, .04);
   }
@@ -41,9 +41,9 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
       --text-primary: #f2f2f5; --text-secondary: #a1a1aa; --text-tertiary: #8b8b94;
       --grid: #232326; --axis: #3f3f46;
       --accent-soft: rgba(51, 140, 237, .12);
-      --series-1: #338ced; --series-2: #e76624;
+      --series-1: #4CC38A; --series-2: #FB923C;
       --meter-track: #1d3350;
-      --good: #53c556; --critical: #f07374; --warning: #e0ac2c;
+      --good: #4CC38A; --critical: #F87171; --warning: #FACC15;
       --warning-bg: #2a2212; --link: #6aabf1;
       --shadow: none;
     }
@@ -56,9 +56,9 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
       --text-primary: #f2f2f5; --text-secondary: #a1a1aa; --text-tertiary: #8b8b94;
       --grid: #232326; --axis: #3f3f46;
       --accent-soft: rgba(51, 140, 237, .12);
-      --series-1: #338ced; --series-2: #e76624;
+      --series-1: #4CC38A; --series-2: #FB923C;
       --meter-track: #1d3350;
-      --good: #53c556; --critical: #f07374; --warning: #e0ac2c;
+      --good: #4CC38A; --critical: #F87171; --warning: #FACC15;
       --warning-bg: #2a2212; --link: #6aabf1;
       --shadow: none;
   }
@@ -216,6 +216,7 @@ try { var TEMA = localStorage.getItem('cf_tema'); if (TEMA) document.documentEle
   .filters { position: sticky; top: 0; z-index: 6; padding-top: 8px; padding-bottom: 8px; margin-bottom: 6px;
     background: color-mix(in srgb, var(--plane) 82%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px); }
   .chip[aria-pressed="true"] { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  @media (prefers-color-scheme: dark) { .chip[aria-pressed="true"] { color: #0b1a12; } }
   .hero { background: linear-gradient(160deg, var(--accent-soft), transparent 70%), var(--surface-1); border: 1px solid var(--border); border-radius: 22px; padding: 18px 18px 16px; box-shadow: var(--shadow); }
   .tile { border-radius: 16px; transition: transform .12s ease, border-color .12s ease; }
   .tile[data-f]:hover, .mini > div[data-f]:hover { border-color: var(--border-strong); }
