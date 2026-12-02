@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Minha conta</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Minha conta">
+<meta name="robots" content="noindex, nofollow">
+<link rel="apple-touch-icon" href="icone-180.png">
+<style>
+  :root { color-scheme: light dark; --bg:#F2F5F3; --card:#fff; --bd:#E2E7E3; --tx:#14211B; --tx2:#55625B; --ok:#1F7A47; --gasto:#C2410C; --er:#B42318; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111513; --card:#1A211D; --bd:#2A332E; --tx:#E9EEEB; --tx2:#9CA8A1; --ok:#4CC38A; --gasto:#FB923C; --er:#F87171; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:16px max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); }
+  h1 { font-size:18px; margin:4px 0 12px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:16px; margin-bottom:12px; }
+  .lbl { font-size:13px; color:var(--tx2); }
+  .hero { font-size:34px; font-weight:700; font-variant-numeric:tabular-nums; margin:2px 0 0; }
+  .neg { color:var(--er); }
+  .duo { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .val { font-size:20px; font-weight:650; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .ok { color:var(--ok); } .gs { color:var(--gasto); }
+  h2 { font-size:14px; margin:0 0 10px; }
+  .bar { display:grid; grid-template-columns:1fr auto; gap:4px 10px; margin:9px 0; font-size:14px; }
+  .bar .t { grid-column:1/-1; height:8px; border-radius:4px; background:var(--bd); overflow:hidden; }
+  .bar .t i { display:block; height:100%; background:var(--gasto); border-radius:4px; }
+  .mov { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid var(--bd); }
+  .mov:last-child { border-bottom:0; }
+  .mov small { display:block; color:var(--tx2); font-size:12px; }
+  .mov b { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .foot { text-align:center; color:var(--tx2); font-size:12px; margin-top:8px; }
+  button { font:inherit; min-height:44px; padding:0 18px; border-radius:999px; border:1px solid var(--bd); background:var(--card); color:var(--tx); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Minha conta</h1>
+  <div id="app"><div class="card lbl">Carregando…</div></div>
+</main>
+<script>
+var CFG = (function () {
+  var q = {}, u = null, t = null;
+  location.hash.slice(1).split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) q[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
+  try {
+    if (q.u && q.t) { localStorage.setItem('cft_url', q.u); localStorage.setItem('cft_tok', q.t); history.replaceState(null, '', location.pathname); }
+    u = localStorage.getItem('cft_url'); t = localStorage.getItem('cft_tok');
+  } catch (e) {}
+  return { u: q.u || u, t: q.t || t };
+})();
+function brl(v) { var n = +v || 0; return (n < 0 ? '-' : '') + 'R$ ' + Math.abs(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function dm(d) { return d.slice(8, 10) + '/' + d.slice(5, 7); }
+function erro(msg) { document.getElementById('app').innerHTML = '<div class="card"><b>' + esc(msg) + '</b><p class="lbl">Peça um link novo para quem compartilhou.</p><button onclick="carregar()">Tentar de novo</button></div>'; }
+function render(d) {
+  var max = d.categorias.length ? d.categorias[0][1] : 1;
+  document.getElementById('app').innerHTML =
+    '<div class="card"><div class="lbl">Saldo</div><div class="hero ' + (d.saldo < 0 ? 'neg' : '') + '">' + brl(d.saldo) + '</div>' +
+    '<div class="lbl">valor inicial ' + brl(d.saldoInicial) + ' em ' + dm(d.desde) + ' + entradas − gastos</div></div>' +
+    '<div class="duo"><div class="card"><div class="lbl">Entrou</div><div class="val ok">' + brl(d.entradas) + '</div><div class="lbl">neste mês ' + brl(d.entradasMes) + '</div></div>' +
+    '<div class="card"><div class="lbl">Gastou</div><div class="val gs">' + brl(d.gastos) + '</div><div class="lbl">neste mês ' + brl(d.gastosMes) + '</div></div></div>' +
+    (d.categorias.length ? '<div class="card"><h2>Gastos por categoria</h2>' + d.categorias.slice(0, 8).map(function (c) {
+      return '<div class="bar"><span>' + esc(c[0]) + '</span><b>' + brl(c[1]) + '</b><div class="t"><i style="width:' + Math.max(3, Math.round(c[1] / max * 100)) + '%"></i></div></div>'; }).join('') + '</div>' : '') +
+    '<div class="card"><h2>Movimentos</h2>' + (d.movimentos.length ? d.movimentos.map(function (m) {
+      return '<div class="mov"><span>' + esc(m.desc) + '<small>' + dm(m.data) + (m.cat ? ' · ' + esc(m.cat) : '') + '</small></span><b class="' + (m.tipo === 'Entrada' ? 'ok' : '') + '">' + (m.tipo === 'Entrada' ? '+' : '−') + brl(m.valor) + '</b></div>'; }).join('') : '<div class="lbl">Nenhum movimento ainda.</div>') + '</div>' +
+    '<div class="foot">atualizado ' + esc(d.atualizado) + '</div>';
+}
+function carregar() {
+  if (!CFG.u || !CFG.t) return erro('Link incompleto');
+  fetch(CFG.u + (CFG.u.indexOf('?') >= 0 ? '&' : '?') + 'api=terceiro&tk=' + encodeURIComponent(CFG.t))
+    .then(function (r) { return r.json(); }).then(function (d) { if (!d || !d.ok) throw new Error('acesso negado'); render(d); })
+    .catch(function () { erro('Não consegui abrir sua conta'); });
+}
+carregar();
+document.addEventListener('visibilitychange', function () { if (!document.hidden) carregar(); });
+</script>
+</body>
+</html>
