@@ -69,19 +69,21 @@ var SEM = ['dom','seg','ter','qua','qui','sex','sáb'];
 function diaTxt(d) { var x = new Date(d + 'T12:00:00'); return SEM[x.getDay()] + ', ' + dm(d); }
 function escolher(k) { MES = k; render(DADOS); window.scrollTo(0, 0); }
 function render(d) {
-  DADOS = d; if (!MES) MES = d.mesAtual;
+  DADOS = d; if (!MES || MES.length !== 7) MES = d.mesAtual;
   var info = d.meses.filter(function (m) { return m.mes === MES; })[0] || { mes: MES, entradas: 0, gastos: 0, compras: 0, saldoFim: null };
   var movs = d.movimentos.filter(function (m) { return m.data.slice(0, 7) === MES; });
   var cats = {}; movs.forEach(function (m) { if (m.tipo === 'Saída') cats[m.cat] = (cats[m.cat] || 0) + m.valor; });
   var cl = Object.keys(cats).map(function (k) { return [k, cats[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
   var max = cl.length ? cl[0][1] : 1, ehAtual = MES === d.mesAtual;
-  var chips = d.meses.slice(0, 12).map(function (m) { return '<button class="chip" aria-pressed="' + (m.mes === MES) + '" onclick="escolher(\'' + m.mes + '\')">' + esc(nomeMes(m.mes)) + '</button>'; }).join('');
-  if (!d.meses.some(function (m) { return m.mes === d.mesAtual; })) chips = '<button class="chip" aria-pressed="' + ehAtual + '" onclick="escolher(\'' + d.mesAtual + '\')">' + esc(nomeMes(d.mesAtual)) + '</button>' + chips;
+  var ops = d.meses.map(function (m) { return m.mes; });
+  if (ops.indexOf(d.mesAtual) < 0) ops.unshift(d.mesAtual);
+  var seletor = '<label class="lbl" for="mes">Mês</label><select id="mes" onchange="escolher(this.value)" style="width:100%;min-height:44px;font-size:16px;margin:4px 0 12px;padding:0 10px;border-radius:12px;border:1px solid var(--bd);background:var(--card,transparent);color:inherit">' +
+    ops.map(function (k) { return '<option value="' + k + '"' + (k === MES ? ' selected' : '') + '>' + esc(nomeMes(k)) + (k === d.mesAtual ? ' (mês atual)' : '') + '</option>'; }).join('') + '</select>';
   var dias = {}, ordem = []; movs.forEach(function (m) { if (!dias[m.data]) { dias[m.data] = []; ordem.push(m.data); } dias[m.data].push(m); });
   document.getElementById('app').innerHTML =
     '<div class="card"><div class="lbl">Saldo agora</div><div class="hero ' + (d.saldo < 0 ? 'neg' : '') + '">' + brl(d.saldo) + '</div>' +
     '<div class="lbl">valor inicial ' + brl(d.saldoInicial) + ' em ' + dm(d.desde) + ' + entradas − gastos</div></div>' +
-    '<div class="chips">' + chips + '</div>' +
+    seletor +
     '<div class="duo"><div class="card"><div class="lbl">Entrou em ' + esc(nomeMes(MES)) + '</div><div class="val ok">' + brl(info.entradas) + '</div></div>' +
     '<div class="card"><div class="lbl">Gastou em ' + esc(nomeMes(MES)) + '</div><div class="val gs">' + brl(info.gastos) + '</div><div class="lbl">' + info.compras + (info.compras === 1 ? ' compra' : ' compras') + '</div></div></div>' +
     (info.saldoFim !== null ? '<div class="card"><div class="lbl">Saldo no fim de ' + esc(nomeMes(MES)) + (ehAtual ? ' (até agora)' : '') + '</div><div class="val ' + (info.saldoFim < 0 ? 'neg' : '') + '">' + brl(info.saldoFim) + '</div></div>' : '') +
@@ -90,9 +92,9 @@ function render(d) {
     '<div class="card"><h2>Movimentos de ' + esc(nomeMes(MES)) + '</h2>' + (ordem.length ? ordem.map(function (dia) {
       return '<div class="dia">' + diaTxt(dia) + '</div>' + dias[dia].map(function (m) {
         return '<div class="mov"><span>' + esc(m.desc) + '<small>' + (m.cat ? esc(m.cat) : '') + (m.det ? (m.cat ? ' · ' : '') + esc(m.det) : '') + (m.hora ? ' · ' + esc(m.hora) : '') + '</small></span><b class="' + (m.tipo === 'Entrada' ? 'ok' : '') + '">' + (m.tipo === 'Entrada' ? '+' : '−') + brl(m.valor) + '</b></div>'; }).join(''); }).join('') : '<div class="lbl">Nenhum movimento neste mês.</div>') + '</div>' +
-    '<div class="card"><h2>Histórico por mês</h2><table class="hist"><tr><th>Mês</th><th>Entrou</th><th>Gastou</th><th>Saldo</th></tr>' + d.meses.map(function (m) {
+    '<details class="card"><summary><h2 style="display:inline">Histórico por mês</h2></summary><table class="hist"><tr><th>Mês</th><th>Entrou</th><th>Gastou</th><th>Saldo</th></tr>' + d.meses.map(function (m) {
       return '<tr class="' + (m.mes === MES ? 'sel' : '') + '" onclick="escolher(\'' + m.mes + '\')"><td>' + esc(nomeMes(m.mes)) + '</td><td class="ok">' + brl(m.entradas) + '</td><td class="gs">' + brl(m.gastos) + '</td><td>' + (m.saldoFim === null ? '—' : brl(m.saldoFim)) + '</td></tr>'; }).join('') + '</table>' +
-    '<div class="lbl" style="margin-top:8px">O saldo conta a partir de ' + dm(d.desde) + '. Meses antes disso aparecem só para consulta.</div></div>' +
+    '<div class="lbl" style="margin-top:8px">O saldo conta a partir de ' + dm(d.desde) + '. Meses antes disso aparecem só para consulta.</div></details>' +
     '<div class="foot">atualizado ' + esc(d.atualizado) + '</div>';
 }
 function carregar() {
