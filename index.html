@@ -511,15 +511,16 @@ function carregar(ini, fim) {
 
 /* linha: [data, hora, tipo, valor, valorTerceiro, titular, estab, categoria, grupo, conta, classificacao, descritor, natureza (Fixo/Variável), item fixo, Assinatura/Pedido de comida] */
 function agregar(rows) {
-  var a = { ent: 0, sai: 0, terc: 0, fat: 0, pend: 0, meses: {}, grupos: {}, cats: {}, contas: {}, estabs: {},
+  var a = { ent: 0, sai: 0, terc: 0, tercEnt: 0, fat: 0, pend: 0, meses: {}, grupos: {}, cats: {}, contas: {}, estabs: {},
     fixo: 0, variavel: 0, itens: {}, assin: 0, assinN: 0, assinL: {}, comida: 0, comidaN: 0, temNat: false,
     // L = quais lançamentos (índice em DADOS.rows + valor que entrou na conta) formam cada número
     L: { ent: [], sai: [], terc: [], fat: [], int: [], pend: [], g: {}, c: {}, k: {}, e: {}, fixo: [], vari: [], it: {}, assin: [], comida: [] } };
   var L = a.L, put = function (o, k, x) { (o[k] = o[k] || []).push(x); };
   rows.forEach(function (r, i) {
     var tipo = r[2], titular = r[5], liq = (+r[3] || 0) - (+r[4] || 0), mes = r[0].slice(0, 7);
-    if (titular === 'Terceiro') { a.terc += +r[3] || 0; L.terc.push([i, +r[3] || 0]); return; }
-    if (+r[4] > 0) { a.terc += +r[4]; L.terc.push([i, +r[4]]); }
+    // "Saídas de terceiros" = só o que ELE gastou (débito do Sicoob e Pix informados); o que entrou para ele vai em tercEnt
+    if (titular === 'Terceiro') { if (tipo === 'Entrada') a.tercEnt += +r[3] || 0; else if (tipo === 'Saída') { a.terc += +r[3] || 0; L.terc.push([i, +r[3] || 0]); } return; }
+    if (+r[4] > 0) { if (tipo === 'Entrada') a.tercEnt += +r[4]; else if (tipo === 'Saída') { a.terc += +r[4]; L.terc.push([i, +r[4]]); } }
     if (r[10] === 'Pendente' || titular === 'A confirmar') { a.pend++; L.pend.push([i, +r[3] || 0]); }
     if (r[7] === 'Pagamento de fatura') { a.fat += liq; L.fat.push([i, liq]); return; }   // as compras do cartão já contam
     a.meses[mes] = a.meses[mes] || { e: 0, s: 0 };
@@ -800,11 +801,11 @@ function tiles(a) {
   var hero = '<div class="hero"><div class="lbl">Saldo do período</div><div class="val ' + (saldo >= 0 ? '' : 'neg') + '">' + valorGrande(saldo) + '</div><div class="frase">' + frase + '</div>' + meter + '</div>';
   var fE = fonteReg('Entradas', a.L.ent, a.ent, 'Entram: Pix e depósitos recebidos que são seus (salário, bolsa, reembolso…), só a sua parte. Não entram: dinheiro de terceiros e transferências entre suas contas.');
   var fS = fonteReg('Saídas', a.L.sai, a.sai, REGRA_SAIDAS);
-  var fT = fonteReg('Saídas de terceiros', a.L.terc, a.terc, 'Dinheiro de outra pessoa que passou pelas suas contas (lançamentos marcados como de terceiro, ou a parte de terceiro de um gasto dividido). Não conta nos seus gastos.');
+  var fT = fonteReg('Saídas de terceiros', a.L.terc, a.terc, 'Só o que o terceiro gastou: compras no débito do Sicoob e Pix informados pelo Telegram (ou a parte dele em um gasto dividido). O que entrou para ele não aparece aqui. Não conta nos seus gastos.');
   var t = [
     ['Entradas', brl(a.ent), 'só a sua parte', '', fE],
     ['Saídas', brl(a.sai), a.fat ? 'sem a fatura paga (' + brl(a.fat) + '): as compras do cartão já contam' : 'compras e contas do período', '', fS],
-    ['Saídas de terceiros', brl(a.terc), 'dinheiro de outra pessoa · não conta nos seus gastos', 'menor', fT],
+    ['Saídas de terceiros', brl(a.terc), (a.tercEnt ? 'entrou para ele ' + brl(a.tercEnt) + ' · ' : '') + 'não conta nos seus gastos', 'menor', fT],
     [(a.pend ? ICO_ALERTA : ICO_OK) + 'Pendentes', String(a.pend), a.pend ? 'responda no Telegram' : 'tudo classificado', a.pend ? 'menor alerta' : 'menor']
   ];
   // "Pendentes" abre a conversa do bot já com /pendentes escrito (é só tocar em enviar)
